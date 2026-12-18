@@ -471,7 +471,9 @@ footer a[href="#hero"] {
   .drawing {
     width: min(72%, 340px);
   }
-  #about .drawing {
+  #about .drawing,
+  #skills .drawing,
+  #goodies .drawing {
     order: 0;
   }
 }
@@ -640,7 +642,9 @@ figure:not(:has(.ready, .flat-flight)) .rotate {
   position: absolute;
   width: 96%;
 }
-#about .drawing {
+#about .drawing,
+#skills .drawing,
+#goodies .drawing {
   order: 1;
 }
 .seen .construction {
@@ -650,7 +654,9 @@ figure:not(:has(.ready, .flat-flight)) .rotate {
   .drawing {
     width: min(82%, 330px);
   }
-  #about .drawing {
+  #about .drawing,
+  #skills .drawing,
+  #goodies .drawing {
     order: 0;
   }
 }

@@ -203,6 +203,9 @@ function Drawing({
   motion,
   paused,
   speed,
+  defaultStep,
+  defaultExtra,
+  defaultExpression,
 }: {
   flat: boolean;
   automatic: boolean;
@@ -210,16 +213,19 @@ function Drawing({
   motion: Activity;
   paused: boolean;
   speed: number;
+  defaultStep?: Step;
+  defaultExtra?: Extra;
+  defaultExpression?: Style;
 }) {
   const preview = motion === previewStation;
   const [step, setStep] = useState<Step | undefined>(
-    preview ? steps.find((x) => x === previewClip) : undefined,
+    preview ? steps.find((x) => x === previewClip) : defaultStep,
   );
   const [extra, setExtra] = useState<Extra | undefined>(
-    preview ? extras.find((x) => x === previewClip) : undefined,
+    preview ? extras.find((x) => x === previewClip) : defaultExtra,
   );
   const [expression, setExpression] = useState<Style>(
-    preview ? previewFace : "Auto",
+    preview ? previewFace : (defaultExpression ?? "Auto"),
   );
   const selectStep = (s?: Step) => {
     setStep(s);
@@ -589,10 +595,40 @@ function Portfolio() {
           onUnavailable={onUnavailable}
           speed={speed}
           motion="Typing"
+          defaultExpression="Smile"
           paused={paused}
         />
         <div className="project-track">
           <Projects />
+        </div>
+      </section>
+      <CatRoute />
+      <section id="lab">
+        <Drawing
+          flat={flat}
+          automatic={automatic}
+          onUnavailable={onUnavailable}
+          speed={speed}
+          motion="Typing"
+          defaultExtra="Jump"
+          defaultExpression="Surprise"
+          paused={paused}
+        />
+        <div>
+          <h2>Motion &amp; 3D Lab</h2>
+          <p>
+            Every station on this page shares one continuous cat rig—switch
+            between 2D SVG and real-time 3D WebGL, or jump into the studio to
+            test poses frame by frame.
+          </p>
+          <div className="demo-links">
+            <a href="?studio">
+              Open motion studio <ArrowUpRight size={15} />
+            </a>
+            <a href="#hero">
+              Back to wind tunnel <ArrowUp size={15} />
+            </a>
+          </div>
         </div>
       </section>
       <CatRoute />
@@ -603,6 +639,7 @@ function Portfolio() {
           onUnavailable={onUnavailable}
           speed={speed}
           motion="Reading"
+          defaultExpression="Chirp"
           paused={paused}
         />
         <div>
@@ -618,11 +655,6 @@ function Portfolio() {
             animates vertices below the hips, waving bends the arm along a
             cubic curve, and the wind tunnel streams react live to airspeed.
           </p>
-          <div className="demo-links">
-            <a href="?studio">
-              Open motion studio <ArrowUpRight size={15} />
-            </a>
-          </div>
           <h3>Experience</h3>
           {profile.experience.map((job) => (
             <article key={job.company}>
@@ -635,20 +667,6 @@ function Portfolio() {
           ))}
           <details>
             <summary>
-              Skills
-              <Plus />
-            </summary>
-            <dl>
-              {profile.skills.map((skill) => (
-                <div key={skill.category}>
-                  <dt>{skill.category}</dt>
-                  <dd>{skill.items}</dd>
-                </div>
-              ))}
-            </dl>
-          </details>
-          <details>
-            <summary>
               Education
               <Plus />
             </summary>
@@ -656,6 +674,82 @@ function Portfolio() {
               <p key={item}>{item}</p>
             ))}
           </details>
+        </div>
+      </section>
+      <CatRoute />
+      <section id="skills">
+        <Drawing
+          flat={flat}
+          automatic={automatic}
+          onUnavailable={onUnavailable}
+          speed={speed}
+          motion="Reading"
+          defaultExtra="Wink"
+          defaultExpression="Hello"
+          paused={paused}
+        />
+        <div>
+          <h2>Technical Stack</h2>
+          <p>
+            Tools and frameworks I ship with across web, mobile, backend, and
+            real-time 3D graphics.
+          </p>
+          <dl>
+            {profile.skills.map((skill) => (
+              <div key={skill.category}>
+                <dt>{skill.category}</dt>
+                <dd>{skill.items}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+      <CatRoute />
+      <section id="milestones">
+        <Drawing
+          flat={flat}
+          automatic={automatic}
+          onUnavailable={onUnavailable}
+          speed={speed}
+          motion="Reading"
+          defaultExtra="Nap"
+          defaultExpression="Yawn"
+          paused={paused}
+        />
+        <div>
+          <h2>Downtime &amp; Milestones</h2>
+          <p>
+            From 100,000+ Play Store downloads on Ruthless Launcher to
+            offline-first field apps—built to stay fast even when the network
+            naps.
+          </p>
+        </div>
+      </section>
+      <CatRoute />
+      <section id="goodies">
+        <Drawing
+          flat={flat}
+          automatic={automatic}
+          onUnavailable={onUnavailable}
+          speed={speed}
+          motion="Delivery"
+          defaultExtra="Present"
+          defaultExpression="Smile"
+          paused={paused}
+        />
+        <div>
+          <h2>Résumé &amp; Extras</h2>
+          <p>
+            Grab a copy of my résumé or explore the motion studio presets.
+          </p>
+          <div className="demo-links">
+            <a href={profile.resume} target="_blank" rel="noreferrer">
+              Download résumé <ArrowUpRight size={15} />
+            </a>
+            <a href="?studio">
+              Motion studio <ArrowUpRight size={15} />
+            </a>
+          </div>
         </div>
       </section>
       <CatRoute />
@@ -667,6 +761,8 @@ function Portfolio() {
             onUnavailable={onUnavailable}
             speed={speed}
             motion="Delivery"
+            defaultExtra="Hello"
+            defaultExpression="Hello"
             paused={paused}
           />
           <div>

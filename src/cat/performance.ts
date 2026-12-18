@@ -65,7 +65,7 @@ export function travelFace(
 ) {
   if (!travel) return;
   const { leg, t, weight } = travel;
-  for (const [style, start, end] of cues[leg]) {
+  for (const [style, start, end] of cues[leg % cues.length]) {
     if (t <= start || t >= end) continue;
     const u = (t - start) / (end - start);
     styleFace(face, style, u, weight * smooth(Math.min(1, u * 6, (1 - u) * 6)));

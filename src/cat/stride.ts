@@ -121,8 +121,8 @@ export function journeyPose(leg: number, t: number, backward = 0) {
     return u * u * (3 - 2 * u);
   };
   const weight = ease(Math.min(t, 1 - t) / 0.23);
-  const walking = leg < 2,
-    spinning = leg === 1;
+  const walking = leg < 6,
+    spinning = leg % 2 === 1;
   const phase = t * (spinning ? 2.5 : 2);
   const gait = stride("Dance", phase);
   if (walking) {
