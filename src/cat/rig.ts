@@ -1,3 +1,6 @@
+import { armSwing } from "./interaction";
+import { neutralFace } from "./expression";
+import { duration, stride, type Step } from "./stride";
 // Coordinates are in the original portrait's front view. Angles use degrees.
 // Arms use absolute quadratic Bézier control and end points, left to right on screen.
 export type Arm = [number, number, number, number];
@@ -10,19 +13,24 @@ export const rest = () => ({
   height: 1,
   leftEar: 0,
   rightEar: 0,
+  leftLift: 0,
+  rightLift: 0,
   leftFoot: 0,
   rightFoot: 0,
   left: [162, 528, 159, 650] as Arm,
   right: [594, 531, 579, 650] as Arm,
   front: false,
   faceX: 0,
+  faceScale: 1,
   faceY: 0,
   faceAngle: 0,
+  pupilRadius: 19,
   leftEye: 1,
   rightEye: 1,
   gazeX: 0,
   gazeY: 0,
   mouth: 0.25,
+  mouthWidth: 1,
   prop: "none" as Prop,
   propX: 0,
   propY: 0,
@@ -46,7 +54,23 @@ function smooth(a: number, b: number, t: number) {
 }
 const beat = (t: number) => Math.sin(t * Math.PI * 2);
 const pulse = (t: number, a: number, b: number) =>
-  Math.max(0, 1 - Math.abs(t - a) / b);
+  smooth(0, 1, 1 - Math.abs(t - a) / b);
+
+export function reading(t: number) {
+  // Two lines per spread. The eyes lead the head and return between lines.
+  const line = (t * 2) % 1;
+  const scan = smooth(0.04, 0.78, line) - smooth(0.82, 1, line);
+  const lower = smooth(0.4, 0.5, t) - smooth(0.9, 1, t);
+  const turn = pulse(t, 0.9, 0.09);
+  return {
+    x: 17 * scan - 8.5,
+    y: 4 + 3 * lower,
+    angle: 2.6 * beat(2 * t - 0.18),
+    lift: 7 * beat(t) - 10 * turn,
+    bank: 1.8 * beat(t - 0.12) + 3 * turn,
+    turn,
+  };
+}
 function hold(p: Pose, prop: Prop) {
   p.front = true;
   p.prop = prop;
@@ -60,7 +84,19 @@ type Clip = {
   still: number;
   apply: (p: Pose, t: number) => void;
 };
+function locomotion(step: Step): Clip {
+  return {
+    seconds: duration[step],
+    still: 0.12,
+    apply(p, t) {
+      animateStation(p, step, 0, 0, 0, stride(step, t), 1);
+    },
+  };
+}
 export const clips = {
+  Walk: locomotion("Walk"),
+  Backward: locomotion("Backward"),
+  Skip: locomotion("Skip"),
   Hello: {
     seconds: 4.68,
     still: 0.7,
@@ -72,21 +108,7 @@ export const clips = {
       p.rightEar = 8 * pulse(t, 0.67, 0.05);
     },
   },
-  Dance: {
-    seconds: 1,
-    still: 0.15,
-    apply(p, t) {
-      const s = beat(t);
-      p.y -= 47 * s * s;
-      p.tilt = 8 * s;
-      p.x = 25 * s;
-      p.left = [107, 431 - 100 * s, 14, 347 + 104 * s];
-      p.right = [592, 431 + 100 * s, 724, 347 - 104 * s];
-      p.leftFoot = 31 * s;
-      p.rightFoot = -31 * s;
-      p.mouth = 0.9;
-    },
-  },
+  Dance: locomotion("Dance"),
   Glide: {
     seconds: 2.96,
     still: 0.2,
@@ -134,7 +156,7 @@ export const clips = {
     still: 0.48,
     apply(p, t) {
       const u = Math.max(0, Math.min(1, (t - 0.28) / 0.4)),
-        air = 4 * u * (1 - u);
+        air = Math.sin(Math.PI * u) ** 2;
       const squash = pulse(t, 0.22, 0.06) + pulse(t, 0.74, 0.06);
       p.height = 1 - 0.12 * squash - 0.08 * air;
       p.width = 1 + 0.1 * squash;
@@ -164,13 +186,20 @@ export const clips = {
     still: 0.3,
     apply(p, t) {
       hold(p, "book");
-      p.propY = 10 * beat(t);
-      p.faceY = 11;
-      p.gazeY = 4;
-      p.gazeX = 8 * beat(t * 2);
-      p.faceAngle = 4 * beat(t);
-      p.left = [119, 586, 231, 550 + p.propY];
-      p.right = [626, 586, 515, 550 + p.propY];
+      const page = reading(t);
+      p.propY = page.lift;
+      p.propAngle = page.bank;
+      p.faceY = 8 + page.y;
+      p.gazeY = page.y;
+      p.gazeX = page.x;
+      p.faceAngle = page.angle;
+      p.left = [119, 586, 231, 550 + page.lift - 2.5 * page.bank];
+      p.right = [
+        626,
+        586 - 38 * page.turn,
+        515 - 55 * page.turn,
+        550 + page.lift + 2.5 * page.bank - 51 * page.turn,
+      ];
     },
   },
   Delivery: {
@@ -211,10 +240,107 @@ export const clips = {
 } satisfies Record<string, Clip>;
 export type Motion = keyof typeof clips;
 export const motions = Object.keys(clips) as Motion[];
-export function sample(motion: Motion, t: number): Pose {
+export function sample(motion: Motion, t: number, autoFace = false): Pose {
   const p = rest();
   p.y = -16 + 16 * beat(t + 0.25);
-  p.leftEye = p.rightEye = 1 - 0.96 * pulse(t, 0.82, 0.026);
+  p.mouth = 0;
   clips[motion].apply(p, t);
+  if (!autoFace) {
+    const leftEye = motion === "Wink" || motion === "Nap" ? p.leftEye : 1;
+    const rightEye = motion === "Nap" ? p.rightEye : 1;
+    return { ...p, ...neutralFace, leftEye, rightEye };
+  }
+  if (motion === "Reading") p.leftEye = p.rightEye = 0.81;
+  if (motion === "Typing") p.leftEye = p.rightEye = 0.88;
+  if (motion === "Hello" || motion === "Jump" || motion === "Present")
+    p.pupilRadius += p.mouth * 3;
   return p;
+}
+
+// Layer interaction over the station pose, then blend toward the shared gait.
+export function animateStation(
+  p: Pose,
+  motion: Motion,
+  time: number,
+  progress: number,
+  aim: number,
+  gait: ReturnType<typeof stride>,
+  amount: number,
+) {
+  const lift = Math.sin(Math.PI * progress) ** 2;
+  const reach = smooth(0, 0.78, lift);
+  if (motion === "Typing") {
+    p.right = bend(p.right, [660, 478, 790, 400 + aim * 210], reach);
+  } else if (motion === "Reading") {
+    p.left = bend(
+      p.left,
+      [64, 394, 118 + 55 * Math.sin(progress * 19), 166],
+      reach,
+    );
+  } else if (motion === "Delivery") {
+    const flight = smooth(0.19, 0.74, progress);
+    const travel = progress < 0.76 ? flight : 0;
+    p.propX = 295 * travel;
+    p.propY = 9 * Math.sin(time * 2) - 385 * travel;
+    p.propAngle = 19 * travel;
+    p.propScale = 1 - flight + smooth(0.76, 1, progress);
+    p.left = bend(p.left, [110, 510, 85, 371], lift);
+    p.right = bend(p.right, [707, 390, 684, 228], lift);
+  }
+  p.propScale *= 1 - amount;
+  p.x = gait.x * 385 * amount;
+  p.y = mix(p.y, -gait.y * 400, amount);
+  p.tilt += -gait.roll * 50 * amount;
+  p.leftFoot = -gait.left.x * 210 * amount;
+  p.rightFoot = -gait.right.x * 210 * amount;
+  p.leftLift = gait.left.y * 280 * amount;
+  p.rightLift = gait.right.y * 280 * amount;
+  p.faceX += 23 * gait.turn * amount;
+  p.faceY *= 1 - amount;
+  p.leftEar = p.rightEar = 5 * gait.pass * amount;
+  const spread = gait.spread;
+  p.left = bend(
+    p.left,
+    bend(
+      [147 - 40 * gait.swing, 534, 161 - 86 * gait.swing, 639 + 26 * gait.pass],
+      [110, 406 + 85 * gait.pass, 74, 374 - 110 * gait.pass],
+      spread,
+    ),
+    amount,
+  );
+  p.right = bend(
+    p.right,
+    bend(
+      [599 + 40 * gait.swing, 534, 585 + 86 * gait.swing, 639 - 26 * gait.pass],
+      [636, 406 - 85 * gait.pass, 672, 374 + 110 * gait.pass],
+      spread,
+    ),
+    amount,
+  );
+  p.left[3] -= amount * lift * 175;
+  p.right[3] -= amount * lift * 175;
+}
+export function animateGlide(
+  p: Pose,
+  time: number,
+  progress: number,
+  wind: number,
+  tilt: number,
+) {
+  p.tilt = (-tilt * 180) / Math.PI;
+  p.x = 0;
+  p.y = -16 * Math.sin(time * 1.65);
+  p.left = [160, 486, 143 + 285 * armSwing(0, wind, time), 713];
+  p.right = [582, 479, 599 + 285 * armSwing(1, wind, time), 703];
+  p.left = bend(p.left, [90, 360, 94, 160], Math.sin(Math.PI * progress) ** 2);
+}
+
+// Keep the illustrated face in three-quarter view, even on the back half of a turn.
+export function turnPortrait(p: Pose, yaw: number) {
+  const side = Math.sin(yaw);
+  const profile = side * side;
+  p.width *= 1 - 0.13 * profile;
+  p.faceScale = 1 - 0.22 * profile;
+  p.faceX += 31 * side;
+  p.faceAngle += 3 * side;
 }

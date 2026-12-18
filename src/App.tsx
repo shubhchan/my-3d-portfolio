@@ -1,13 +1,14 @@
+import { extras, styles, type Extra, type Style } from "./cat/performance";
+import { SlidersHorizontal } from "lucide-react";
+import { flushSync } from "react-dom";
+import { useCatJourney } from "./cat/useCatJourney";
+import profile from "./profile.json";
+import { steps, type Step } from "./cat/stride";
 import Mascot from "./cat/Mascot";
-import { motions } from "./cat/rig";
-import {
-  Sun,
-  Moon,
-  Pause,
-  Play,
-  ChevronRight,
-  ChevronLeft,
-} from "lucide-react";
+import type { Activity } from "./cat/actions";
+
+import { useEffect } from "react";
+import { Sun, Moon, Pause, Play, Rotate3d, Wind } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import {
   ArrowDown,
@@ -17,36 +18,64 @@ import {
   AudioLines,
   VolumeX,
 } from "lucide-react";
-const Scene = lazy(() => import("./components/PortfolioScene"));
-const PROJECTS = [
-  {
-    title: "Neko Studio 3D",
-    description:
-      "An interactive WebGL customizer for previewing materials on 3D models.",
-    tags: ["React Three Fiber", "GLSL", "GSAP"],
-  },
-  {
-    title: "Kaze Motion UI",
-    description:
-      "A collection of reusable button interactions and scroll animations for React.",
-    tags: ["TypeScript", "GSAP", "Tailwind"],
-  },
-  {
-    title: "Sora Spatial Docs",
-    description:
-      "Lightweight 3D technical documentation viewer with live camera bookmarks and annotations.",
-    tags: ["Three.js", "Drei", "Vite"],
-  },
-];
-
-const SKILLS = [
-  "React Three Fiber",
-  "Three.js / WebGL",
-  "GSAP ScrollTrigger",
-  "TypeScript & React",
-  "GLTF / Draco Pipeline",
-  "Tailwind CSS",
-];
+const Tunnel = lazy(() => import("./components/Tunnel"));
+const groups = {
+  Featured: profile.projects.filter((p) => p.featured),
+  Professional: profile.projects.filter((p) => p.company),
+  Personal: profile.projects.filter((p) => !p.company),
+};
+function Projects() {
+  const [group, select] = useState<keyof typeof groups>("Featured");
+  return (
+    <div className="portfolio-list">
+      <small className="tag">02 / Portfolio</small>
+      <h2>Selected work</h2>
+      <div className="filters" role="group" aria-label="Project category">
+        {(Object.keys(groups) as (keyof typeof groups)[]).map((key) => (
+          <button
+            key={key}
+            aria-pressed={group === key}
+            onClick={() => select(key)}
+          >
+            {key} <span>{groups[key].length}</span>
+          </button>
+        ))}
+      </div>
+      {groups[group].map((p, i) => (
+        <details key={group + p.id} id={p.id}>
+          <summary>
+            <span>{String(i + 1).padStart(2, "0")}</span>
+            {p.title}
+            <Plus />
+          </summary>
+          <div className="project-body">
+            <small>
+              {p.company ?? "Personal project"} · {p.kind}
+            </small>
+            <p>{p.summary}</p>
+            {p.metrics && <b>{p.metrics}</b>}
+            <ul>
+              {p.highlights.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            {p.stack && <small>{p.stack}</small>}
+            {p.id === "cat-wind-tunnel" && (
+              <div className="demo-links">
+                <a href="#hero">
+                  Wind tunnel <ArrowUp size={15} />
+                </a>
+                <a href="?studio">
+                  Motion studio <ArrowUpRight size={15} />
+                </a>
+              </div>
+            )}
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
 
 function Sound() {
   const [sound, set] = useState<AudioContext | null>(null);
@@ -114,47 +143,268 @@ function Theme() {
 }
 const Studio = lazy(() => import("./cat/Studio"));
 export default function App() {
-  const [index, select] = useState(0);
-  const [paused, pause] = useState(false);
   if (new URLSearchParams(location.search).has("studio"))
     return (
       <Suspense>
         <Studio />
       </Suspense>
     );
+  return <Portfolio />;
+}
+const previewQuery = new URLSearchParams(location.search);
+const previewClip = previewQuery.get("clip");
+const previewFace =
+  styles.find((s) => s === previewQuery.get("face")) ?? "Auto";
+const previewStation =
+  previewClip === "Delivery"
+    ? "Delivery"
+    : previewClip === "Reading"
+      ? "Reading"
+      : previewClip === "Glide"
+        ? "Glide"
+        : "Typing";
+function Drawing({
+  flat,
+  onUnavailable,
+  motion,
+  paused,
+  speed,
+}: {
+  flat: boolean;
+  onUnavailable: () => void;
+  motion: Activity;
+  paused: boolean;
+  speed: number;
+}) {
+  const preview = motion === previewStation;
+  const [step, setStep] = useState<Step | undefined>(
+    preview ? steps.find((x) => x === previewClip) : undefined,
+  );
+  const [extra, setExtra] = useState<Extra | undefined>(
+    preview ? extras.find((x) => x === previewClip) : undefined,
+  );
+  const [expression, setExpression] = useState<Style>(
+    preview ? previewFace : "Auto",
+  );
+  const selectStep = (s?: Step) => {
+    setStep(s);
+    setExtra(undefined);
+  };
   return (
-    <Portfolio index={index} select={select} paused={paused} pause={pause} />
+    <aside className="station">
+      <button
+        className="drawing"
+        type="button"
+        disabled={paused}
+        aria-label={
+          step
+            ? "Make the cat raise its hands"
+            : {
+                Typing: "Make the cat point",
+                Reading: "Make the cat wave",
+                Delivery: "Make the cat toss the letter",
+              }[motion]
+        }
+      >
+        {!flat && (
+          <Suspense>
+            <Tunnel
+              onUnavailable={onUnavailable}
+              extra={extra}
+              expression={expression}
+              step={step}
+              mode={motion}
+              angle={0}
+              speed={speed}
+              paused={paused}
+            />
+          </Suspense>
+        )}
+        <svg
+          className="construction"
+          viewBox="0 0 460 460"
+          fill="none"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
+          <circle
+            cx="230"
+            cy="230"
+            r="190"
+            strokeDasharray="1 8"
+            strokeWidth="4"
+          />
+          <path d="M8 230H452M230 8V452" strokeDasharray="5 8" />
+          <circle className="trace" cx="230" cy="230" r="165" pathLength="1" />
+          <path d="M40 70V40H70M390 40H420V70M420 390V420H390M70 420H40V390" />
+          <path
+            d="M20 230H60M400 230H440M230 20V60M230 400V440"
+            stroke="var(--signal)"
+            strokeWidth="2"
+          />
+        </svg>
+        <Mascot
+          motion={motion}
+          extra={extra}
+          expression={expression}
+          step={step}
+          paused={!flat || paused}
+        />
+      </button>
+      <div className="steps" role="group" aria-label={motion + " cat motions"}>
+        <button aria-pressed={!step && !extra} onClick={() => selectStep()}>
+          {motion}
+        </button>
+        {steps.map((s) => (
+          <button
+            key={s}
+            aria-pressed={s === step}
+            onClick={() => selectStep(s)}
+          >
+            {s === "Walk" ? "Forward" : s}
+          </button>
+        ))}
+      </div>
+      <div className="cat-options">
+        <select
+          aria-label={motion + " gesture"}
+          value={extra ?? ""}
+          onChange={(e) => {
+            setStep(undefined);
+            setExtra((e.target.value as Extra) || undefined);
+          }}
+        >
+          <option value="">Gestures</option>
+          {extras.map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+        <select
+          aria-label={motion + " expression"}
+          value={expression}
+          onChange={(e) => setExpression(e.target.value as Style)}
+        >
+          {styles.map((x) => (
+            <option value={x} key={x}>
+              {x === "Auto" ? "Auto face" : x}
+            </option>
+          ))}
+        </select>
+        <a
+          href={`?studio&motion=${extra ?? step ?? motion}&face=${expression}`}
+          aria-label="Open motion studio"
+          title="Motion studio"
+        >
+          <SlidersHorizontal size={16} />
+        </a>
+      </div>
+    </aside>
   );
 }
-function Portfolio({
-  index,
-  select,
-  paused,
-  pause,
-}: {
-  index: number;
-  select: (n: number) => void;
-  paused: boolean;
-  pause: (p: boolean) => void;
-}) {
-  const motion = motions[index];
-
-  const [show, setShow] = useState(false);
+function CatRoute() {
+  return (
+    <svg className="cat-route" aria-hidden="true">
+      <path className="route-line" />
+      <path className="route-progress" pathLength="1" strokeDasharray="1" />
+      <circle r="4" />
+      <circle r="4" />
+    </svg>
+  );
+}
+function Portfolio() {
+  const [speed, change] = useState(24);
+  const heroFace = previewStation === "Glide" ? previewFace : "Auto";
+  useEffect(() => {
+    if (!previewClip || previewStation === "Glide") return;
+    const target =
+      previewStation === "Typing"
+        ? "projects"
+        : previewStation === "Reading"
+          ? "about"
+          : "contact";
+    const id = requestAnimationFrame(() =>
+      document
+        .getElementById(target)
+        ?.scrollIntoView({ behavior: "instant", block: "start" }),
+    );
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const [unavailable, setUnavailable] = useState(false);
+  const [preferFlat, setFlat] = useState(() => {
+    try {
+      return localStorage.getItem("cat-mode") === "2d";
+    } catch {
+      return false;
+    }
+  });
+  const flat = preferFlat || unavailable;
+  const onUnavailable = () => setUnavailable(true);
+  const [paused, pause] = useState(false);
+  useCatJourney(paused);
+  function switchCat(nextFlat: boolean) {
+    if (nextFlat === flat) return;
+    if (
+      !paused &&
+      document.startViewTransition &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      document.startViewTransition(() => flushSync(() => setFlat(nextFlat)));
+    } else setFlat(nextFlat);
+  }
+  const [angle, turn] = useState(0);
+  const cd = 0.4208; // Fixed drag coefficient for the wind tunnel.
+  const pressure = 0.5 * 1.225 * speed ** 2 * 0.08;
+  const drag = (cd * pressure).toFixed(1);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("seen");
+            observer.unobserve(e.target);
+          }
+        }),
+      { threshold: 0 },
+    );
+    document.querySelectorAll("section").forEach((s) => observer.observe(s));
+    return () => observer.disconnect();
+  }, []);
   return (
     <>
       <div id="hero">
+        <svg
+          className="sky"
+          viewBox="0 0 400 200"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {Array.from({ length: 104 }, (_, n) => (
+            <path
+              key={n}
+              transform={`translate(${(n * 137) % 397} ${(n * 53) % 191})`}
+              fill={n % 7 === 0 ? "var(--ice)" : "currentColor"}
+              opacity={0.2 + (n % 5) * 0.12}
+              d={
+                n % 11
+                  ? "M0 0h.65v.65H0Z"
+                  : "M0 -1.6h.65v1.6h1.6v.65H.65v1.6H0V.65h-1.6V0H0Z"
+              }
+            />
+          ))}
+        </svg>
         <header>
           <a className="brand" href="#hero">
-            <svg width="37" viewBox="0 0 40 38" aria-hidden>
+            <svg
+              width="40"
+              viewBox="0 0 20 18"
+              shapeRendering="crispEdges"
+              aria-hidden
+            >
+              <path fill="#ffbd45" d="M1 2h3v2h2v2h8V4h2V2h3v12h-2v2H3v-2H1Z" />
               <path
-                fill="currentColor"
-                d="M3 17L4 4Q5 0 15 9Q20 8 25 9Q36 0 36 4L37 17C44 42 -4 42 3 17"
-              />
-              <path
-                stroke="white"
-                strokeWidth="3"
-                strokeLinecap="round"
-                d="M13 19v3m14-3v3"
+                fill="#281635"
+                stroke="none"
+                d="M5 8h2v4H5zm8 0h2v4h-2zm-4 4h2v2H9z"
               />
             </svg>
             shubbyy<span>.</span>
@@ -167,159 +417,298 @@ function Portfolio({
           <div className="tools">
             <Sound />
             <Theme />
-            <a className="pill" href="mailto:hello@shubbyy.com">
+            <a className="pill" href={`mailto:${profile.email}`}>
               Let’s talk <ArrowUpRight />
             </a>
           </div>
         </header>
+        <div className="baseline">
+          <div className="instrument">
+            <b>01</b> Wind tunnel
+          </div>
+          <label className="speed">
+            <Wind size={20} /> Wind speed{" "}
+            <input
+              type="range"
+              aria-label="Wind speed"
+              min="5"
+              max="50"
+              value={speed}
+              onChange={(e) => change(+e.target.value)}
+            />
+            <output>{speed} m/s</output>
+          </label>
+          <div className="metric">
+            <svg viewBox="0 0 76 34" fill="none">
+              <path d="M1 1V33H75" stroke="currentColor" opacity=".45" />
+              <path
+                d="M1 32Q37 32 73 2"
+                stroke="var(--signal)"
+                strokeWidth="1.8"
+              />
+              <circle
+                cx={1 + (72 * speed) / 50}
+                cy={32 - 30 * (speed / 50) ** 2}
+                r="3.5"
+                fill="var(--signal)"
+              />
+            </svg>{" "}
+            Drag <output>{drag} N</output>
+          </div>
+          <button
+            className="play"
+            aria-label={paused ? "Play animations" : "Pause animations"}
+            onClick={() => pause(!paused)}
+          >
+            {paused ? <Play /> : <Pause />}
+          </button>
+        </div>
         <main>
           <div className="intro">
             <strong>
-              <i />
-              Available for work
+              <svg width="20" viewBox="0 0 13 11" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M1 1h4v1h1v1h1V2h1V1h4v1h1v4h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H2V7H1V6H0V2h1Z"
+                />
+              </svg>
+              {profile.name}
             </strong>
             <h1>
-              Creative
+              Full Stack
               <br />
-              <span>
-                Developer
-                <svg viewBox="0 0 320 20" aria-hidden>
-                  <path
-                    d="M4 16Q127 -4 315 10Q204 6 75 17"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeWidth="5"
-                  />
-                </svg>
-              </span>
+              <span>Developer.</span>
             </h1>
             <p>
-              I’m Shubham. I build interactive websites with expressive motion,
-              3D graphics, and React.
+              I build web and mobile apps, from tools for field teams to an
+              Android launcher with 100,000+ downloads.
             </p>
-            <a className="pill" href="#projects">
-              View work <ArrowDown />
-            </a>
+            <div className="hero-links">
+              <a className="pill" href="#projects">
+                Explore work <ArrowDown />
+              </a>
+              <a href={profile.resume} target="_blank" rel="noreferrer">
+                Résumé <ArrowUpRight size={17} />
+              </a>
+            </div>
           </div>
-          <figure>
-            <svg className="orbit" viewBox="0 0 560 510" aria-hidden="true">
-              <g
-                fill="none"
-                stroke="currentColor"
-                transform="rotate(-23 280 249)"
-              >
-                <ellipse
-                  cx="280"
-                  cy="249"
-                  rx="288"
-                  ry="103"
-                  strokeWidth="1.6"
+          <figure aria-label="Interactive wind tunnel">
+            {flat ? (
+              <div className="flat-flight">
+                <canvas className="air" aria-hidden="true" />
+                <Mascot
+                  motion="Glide"
+                  expression={heroFace}
+                  angle={angle}
+                  speed={speed}
+                  paused={paused}
                 />
-                <ellipse
-                  cx="280"
-                  cy="249"
-                  rx="270"
-                  ry="128"
-                  strokeDasharray="3 7"
-                />
-                <circle cx="52" cy="186" r="7" fill="currentColor" />
-                <circle cx="519" cy="306" r="5" fill="currentColor" />
-              </g>
-              <path
-                fill="currentColor"
-                d="M417 30Q419 66 454 68Q419 70 417 106Q414 70 380 68Q414 66 417 30M93 93Q95 114 115 116Q95 118 93 139Q91 118 71 116Q91 114 93 93M449 346Q452 371 474 373Q452 375 449 400Q446 375 424 373Q446 371 449 346"
-              />
-            </svg>
-            <Mascot key={motion} motion={motion} paused={paused} />
-          </figure>
-        </main>
-        <div className="baseline">
-          <a className="scroll" href="#projects">
-            <ArrowDown /> Scroll to explore
-          </a>
-          <div className="player">
-            <button
-              aria-label="Previous motion"
-              onClick={() =>
-                select((index + motions.length - 1) % motions.length)
-              }
-            >
-              <ChevronLeft />
-            </button>
-            <output>
-              <b>{String(index + 1).padStart(2, "0")}</b> {motion}
-            </output>
-            <button
-              aria-label="Next motion"
-              onClick={() => select((index + 1) % motions.length)}
-            >
-              <ChevronRight />
-            </button>
-            <button
-              className="play"
-              aria-label={paused ? "Play animations" : "Pause animations"}
-              onClick={() => pause(!paused)}
-            >
-              {paused ? <Play /> : <Pause />}
-            </button>
-          </div>
-        </div>
-      </div>
-      <section id="projects">
-        <Mascot motion="Typing" paused={paused} />
-        <div>
-          <h2>Selected work</h2>
-          {PROJECTS.map((p, i) => (
-            <details key={p.title}>
-              <summary>
-                <span>0{i + 1}</span>
-                {p.title}
-                <Plus />
-              </summary>
-              <p>{p.description}</p>
-              <small>{p.tags.join(" · ")}</small>
-              {!i && (
-                <>
-                  <button className="pill" onClick={() => setShow(!show)}>
-                    {show ? "Close model" : "Explore the 3D cat"}
+              </div>
+            ) : (
+              <div className="tunnel">
+                <Suspense>
+                  <Tunnel
+                    onUnavailable={onUnavailable}
+                    expression={heroFace}
+                    angle={angle}
+                    speed={speed}
+                    paused={paused}
+                  />
+                </Suspense>
+              </div>
+            )}
+            <div
+              className="rotate"
+              role="slider"
+              aria-label="Rotate cat"
+              aria-description="Use the left and right arrow keys to rotate. Home resets the view."
+              aria-valuenow={Math.round((angle * 180) / Math.PI)}
+              aria-valuemin={-180}
+              aria-valuemax={180}
+              tabIndex={0}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                e.currentTarget.dataset.x = String(e.clientX);
+              }}
+              onPointerMove={(e) => {
+                if (
+                  !e.currentTarget.hasPointerCapture(e.pointerId) ||
+                  !e.currentTarget.dataset.x
+                )
+                  return;
+                const dx = e.clientX - Number(e.currentTarget.dataset.x);
+                e.currentTarget.dataset.x = String(e.clientX);
+                turn((v) =>
+                  Math.atan2(
+                    Math.sin(v + dx * 0.012),
+                    Math.cos(v + dx * 0.012),
+                  ),
+                );
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  turn(
+                    Math.min(
+                      Math.PI,
+                      Math.max(
+                        -Math.PI,
+                        angle + (e.key === "ArrowRight" ? 0.2 : -0.2),
+                      ),
+                    ),
+                  );
+                }
+                if (e.key === "Home") turn(0);
+              }}
+              onDoubleClick={() => turn(0)}
+            />
+            <figcaption>
+              <div className="cat-mode" role="group" aria-label="Cat style">
+                {["2D", "3D"].map((style) => (
+                  <button
+                    type="button"
+                    key={style}
+                    aria-pressed={flat === (style === "2D")}
+                    disabled={unavailable && style === "3D"}
+                    onClick={() => {
+                      switchCat(style === "2D");
+                      try {
+                        localStorage.setItem("cat-mode", style.toLowerCase());
+                      } catch {
+                        /* Storage is optional. */
+                      }
+                    }}
+                  >
+                    {style}
                   </button>
-                  {show && (
-                    <Suspense fallback="Loading model…">
-                      <Scene />
-                    </Suspense>
-                  )}
+                ))}
+              </div>
+              {flat ? (
+                unavailable ? (
+                  "WebGL unavailable"
+                ) : (
+                  "Drag to rotate"
+                )
+              ) : (
+                <>
+                  <Rotate3d size={17} /> Drag to rotate
                 </>
               )}
-            </details>
-          ))}
+            </figcaption>
+          </figure>
+        </main>
+      </div>
+      <CatRoute />
+      <section id="projects">
+        <Drawing
+          flat={flat}
+          onUnavailable={onUnavailable}
+          speed={speed}
+          motion="Typing"
+          paused={paused}
+        />
+        <div className="project-track">
+          <Projects />
         </div>
       </section>
+      <CatRoute />
       <section id="about">
-        <Mascot motion="Reading" paused={paused} />
+        <Drawing
+          flat={flat}
+          onUnavailable={onUnavailable}
+          speed={speed}
+          motion="Reading"
+          paused={paused}
+        />
         <div>
+          <small className="tag">03 / Profile</small>
           <h2>About me</h2>
           <p>
-            I’m Shubham, also known as shubbyy. I work where front-end
-            development meets 3D illustration. I like giving small interactions
-            a sense of weight, from the way a button lifts to how a character
-            turns.
+            I’m {profile.name}. I work across mobile apps, web interfaces, and
+            APIs. For outdoor media inspections, I built a queue that saves
+            field reports offline and submits them when the connection returns.
           </p>
-          <ul>
-            {SKILLS.map((s) => (
-              <li key={s}>{s}</li>
+          <h3>Behind the 3D</h3>
+          <p>
+            I built the cat’s body from a single mesh in Three.js. To make the
+            cat walk, I move the vertices below its hips. For a wave, I bend the
+            arm along a curve from shoulder to paw.
+          </p>
+          <p>
+            The wind tunnel uses shaders to draw streams of air. I linked the
+            wind speed control to a simplified drag equation so you can see the
+            force change as the streams speed up.
+          </p>
+          <div className="demo-links">
+            <a href="?studio">
+              Open motion studio <ArrowUpRight size={15} />
+            </a>
+          </div>
+          <h3>Experience</h3>
+          {profile.experience.map((job) => (
+            <article key={job.company}>
+              <h4>{job.company}</h4>
+              <small>
+                {job.role} · {job.period}
+              </small>
+              <p>{job.focus}</p>
+            </article>
+          ))}
+          <details>
+            <summary>
+              Skills
+              <Plus />
+            </summary>
+            <dl>
+              {profile.skills.map((skill) => (
+                <div key={skill.category}>
+                  <dt>{skill.category}</dt>
+                  <dd>{skill.items}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+          <details>
+            <summary>
+              Education
+              <Plus />
+            </summary>
+            {profile.education.map((item) => (
+              <p key={item}>{item}</p>
             ))}
-          </ul>
+          </details>
         </div>
       </section>
+      <CatRoute />
       <footer id="contact">
         <section>
-          <Mascot motion="Delivery" paused={paused} />
+          <Drawing
+            flat={flat}
+            onUnavailable={onUnavailable}
+            speed={speed}
+            motion="Delivery"
+            paused={paused}
+          />
           <div>
+            <small className="tag">04 / Contact</small>
             <h2>Let’s work together</h2>
-            <a className="pill" href="mailto:hello@shubbyy.com">
-              hello@shubbyy.com <ArrowUpRight />
+            <a className="pill" href={`mailto:${profile.email}`}>
+              {profile.email} <ArrowUpRight />
             </a>
+            <div className="contacts">
+              <a href={`tel:${profile.phone.split(" ").join("")}`}>
+                {profile.phone}
+              </a>
+              <a href={profile.github}>
+                GitHub <ArrowUpRight size={15} />
+              </a>
+              <a href={profile.linkedin}>
+                LinkedIn <ArrowUpRight size={15} />
+              </a>
+              <a href={profile.website}>
+                shubbyy.com <ArrowUpRight size={15} />
+              </a>
+            </div>
             <a href="#hero" aria-label="Back to top">
               <ArrowUp />
             </a>

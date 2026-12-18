@@ -1,0 +1,238 @@
+import { paceScrolling } from "./scrollPace";
+import { journeys, journeyPose } from "./stride";
+import { useLayoutEffect } from "react";
+
+const smooth = (t: number) => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+// Measure the stationary controls, never the moving artwork. Sticky positioning
+// and expanded project rows then determine the route in either scroll direction.
+export function useCatJourney(paused: boolean) {
+  useLayoutEffect(() => {
+    const stops = Array.from(
+      document.querySelectorAll<HTMLElement>("#hero figure, .station .drawing"),
+    );
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const routes = Array.from(
+      document.querySelectorAll<SVGSVGElement>(".cat-route"),
+      (trail, index) => ({
+        trail,
+        line: trail.querySelector<SVGPathElement>(".route-line")!,
+        ink: trail.querySelector<SVGPathElement>(".route-progress")!,
+        markers: trail.querySelectorAll("circle"),
+        section: stops[index + 1].closest("section")!,
+        inset: 0,
+        bottom: 0,
+        geometry: "",
+        length: 0,
+      }),
+    );
+    let frame = 0,
+      progress = 0,
+      backward = 0,
+      last = 0;
+    let speed = innerHeight;
+    const release = paused ? undefined : paceScrolling(reduced, () => speed);
+    function reset() {
+      last = 0;
+      for (const route of routes) route.ink.style.strokeDashoffset = "1";
+      for (const stop of stops) {
+        stop.style.removeProperty("--air-strength");
+        journeys.delete(stop);
+        delete stop.dataset.journey;
+        stop.removeAttribute("data-cat-hidden");
+        for (const key of ["x", "y", "scale", "alpha", "bank"])
+          stop.style.removeProperty("--travel-" + key);
+      }
+    }
+    function update(now: number) {
+      frame = 0;
+      if (paused || reduced.matches) return reset();
+      const w = document.documentElement.clientWidth,
+        h = innerHeight;
+      const phone = w <= 760;
+      const points = stops.map((stop, i) => {
+        const r = stop.getBoundingClientRect();
+        return {
+          x: r.left + r.width / 2,
+          y: r.top + r.height / 2,
+          size: r.height,
+          leave:
+            i === 0
+              ? Math.min(
+                  h * (phone ? 0.67 : 0.44),
+                  r.height / 2 + r.top + scrollY - 8,
+                )
+              : phone
+                ? Math.min(h * 0.38, r.height / 2 + 56)
+                : Math.min(
+                    h * 0.44,
+                    r.height / 2 + Math.min(110, h * 0.12) - 4,
+                  ),
+        };
+      });
+      // Short windows can reach the bottom before Contact reaches the usual landing line.
+      const remaining = Math.max(
+        0,
+        document.documentElement.scrollHeight - h - scrollY,
+      );
+      const landing = (index: number) =>
+        index === points.length - 1
+          ? Math.max(h * 0.62, points[index].y - remaining)
+          : h * 0.62;
+      let i = 0;
+      while (i < points.length - 1 && points[i + 1].y <= landing(i + 1)) i++;
+      const distance = points[i].leave - points[i].y;
+      const until = points[i + 1] ? points[i + 1].y - landing(i + 1) : 0;
+      // Give each walking step about 400 ms, keeping the quicker dance beat.
+      speed = Math.min(1050, Math.max(640, h * 1.12));
+      if (until > 0 && distance > -60)
+        speed = Math.min(
+          speed,
+          Math.max(
+            i < 2 ? 165 : 260,
+            (until + Math.max(0, distance)) / [1.65, 2, 1.09][i],
+          ),
+        );
+      const target =
+        i + (until > 0 && distance > 0 ? distance / (distance + until) : 0);
+      // A short exponential filter softens wheel ticks without detaching the cat from scroll.
+      const dt = Math.min(0.06, (now - last) / 1000);
+      const previous = progress;
+      if (!last || Math.abs(target - progress) > 1) progress = target;
+      else progress += (target - progress) * (1 - Math.exp(-dt * 15));
+      if (Math.abs(target - progress) < 0.001) progress = target;
+      else schedule();
+      // Blend over route distance so stopping mid-step freezes both feet.
+      backward = Math.max(0, Math.min(1, backward + (previous - progress) / 0.12));
+      last = now;
+      i = Math.floor(progress);
+      const a = points[i],
+        b = points[i + 1];
+      const t = progress - i;
+      const traveling = t > 0;
+      const seams = routes.map(
+        (route) => route.trail.getBoundingClientRect().top,
+      );
+      const controls = stops.map((stop, j) =>
+        j === 0 ? 0 : stop.parentElement!.offsetHeight - points[j].size,
+      );
+      const k = smooth(t);
+      routes.forEach((route, j) => {
+        const start = points[j],
+          end = points[j + 1];
+        const sx = start.x,
+          ex = end.x;
+        // Sticky stations leave from their section's bottom and land at its top.
+        const sy =
+          phone || j === 0
+            ? start.y - seams[j] + 0.37 * start.size
+            : -routes[j - 1].bottom - controls[j] - 0.13 * start.size;
+        const ey =
+          phone || j === 2
+            ? end.y - seams[j] + 0.37 * end.size
+            : route.inset + 0.87 * end.size;
+        const right = w * 0.948;
+        let d = `M${sx} ${sy} `;
+        if (phone) {
+          d += `C${right} ${sy} ${right} ${sy + 24} ${right} ${sy + 110} V${ey - 106} Q${right} ${ey} ${ex} ${ey}`;
+        } else if (j === 1) {
+          d += `C${mix(sx, ex, 0.25)} ${sy - start.size * 0.11} ${ex} ${sy - start.size * 0.35} ${ex} ${ey}`;
+        } else if (j === 2) {
+          d += `C${mix(sx, ex, 0.3)} ${sy - 20} ${mix(sx, ex, 0.22)} 0 ${mix(sx, ex, 0.5)} 42 S${ex} ${ey * 0.38} ${ex} ${ey}`;
+        } else {
+          d += `C${mix(sx, ex, 0.35)} ${sy} ${ex} ${sy + 130} ${ex} ${ey}`;
+        }
+        if (route.geometry !== d) {
+          route.geometry = d;
+          route.line.setAttribute("d", d);
+          route.ink.setAttribute("d", d);
+          route.length = route.line.getTotalLength();
+          route.markers.forEach((dot, n) => {
+            dot.setAttribute("cx", String(n ? ex : sx));
+            dot.setAttribute("cy", String(n ? ey : sy));
+          });
+        }
+        route.ink.style.strokeDashoffset = String(
+          i < j ? 1 : i > j ? 0 : 1 - k,
+        );
+      });
+      const arc = 4 * k * (1 - k);
+      // On long stretches park a small companion in the margin, clear of text.
+      const edge =
+        traveling && i > 0 && phone
+          ? smooth(Math.min(distance, b.y - landing(i + 1)) / (h * 0.42))
+          : phone && i === 0
+            ? arc ** 2
+            : 0;
+      const size = mix(
+        mix(a.size, b?.size ?? a.size, k) * (1 - 0.28 * arc),
+        i === 1 ? Math.min(78, w * 0.16) : Math.min(132, w * 0.24),
+        edge,
+      );
+      const route = routes[i];
+      const at = traveling
+        ? route.line.getPointAtLength(route.length * k)
+        : null;
+      const x = at ? at.x : a.x;
+      const y = at ? seams[i] + at.y - 0.37 * size : a.y;
+      // Crossfade in real time, so stopping at the midpoint leaves one cat.
+      const pose = traveling ? journeyPose(i, t, smooth(backward)) : undefined;
+      const active = t < 0.5 ? i : i + 1;
+      stops.forEach((stop, j) => {
+        const paired =
+          traveling && ((j === i && t < 0.56) || (j === i + 1 && t > 0.44));
+        const status = paired ? "moving" : j === active ? "home" : "away";
+        if (stop.dataset.journey !== status) stop.dataset.journey = status;
+        stop.toggleAttribute("data-cat-hidden", j !== active);
+        if (!paired || !pose) {
+          journeys.delete(stop);
+          return;
+        }
+        journeys.set(stop, pose);
+        const p = points[j];
+        if (j === 0)
+          stop.style.setProperty("--air-strength", String(1 - pose.weight));
+        stop.style.setProperty("--travel-x", x - p.x + "px");
+        stop.style.setProperty("--travel-y", y - p.y + "px");
+        stop.style.setProperty("--travel-scale", String(size / p.size));
+        stop.style.setProperty("--travel-alpha", j === active ? "1" : "0");
+        stop.style.setProperty(
+          "--travel-bank",
+          Math.sign(b.x - a.x) * arc * (i === 2 ? 8 : 2) + "deg",
+        );
+      });
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+    function measure() {
+      for (const route of routes) {
+        const style = getComputedStyle(route.section);
+        route.inset = route.section.clientTop + parseFloat(style.paddingTop);
+        route.bottom = parseFloat(style.paddingBottom);
+      }
+      schedule();
+    }
+    const resize = new ResizeObserver(measure);
+    document
+      .querySelectorAll("#hero,section,.station")
+      .forEach((el) => resize.observe(el));
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    reduced.addEventListener("change", schedule);
+    measure();
+    return () => {
+      release?.();
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      reduced.removeEventListener("change", schedule);
+      reset();
+    };
+  }, [paused]);
+}

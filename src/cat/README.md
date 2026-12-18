@@ -4,7 +4,7 @@ Open `/?studio` to scrub a clip, adjust its pose, or save the current frame as J
 
 ## Add a motion
 
-Add an entry inside `clips` in `rig.ts`. The homepage and studio pick it up automatically. For example
+Add an entry inside `clips` in `rig.ts`. Register its icon and library entry in `Studio.tsx`. Add a selectable gesture to `extras` in `performance.ts` for both portfolio renderers. For example
 
 ```ts
 Nod: {
@@ -31,3 +31,52 @@ Each frame starts from a new pose. Phase goes from 0 to 1. Match the endpoints f
 - prop selects none, book, laptop, letter or gift. propX, propY, propAngle, propScale and opacity place the object relative to the body. Draw new props in ObjectInHands in Mascot.tsx.
 
 The rig is drawn from the front. A side or rear view needs new contour artwork. The separate cat.glb project demo has its own geometry.
+
+## Interactive portfolio scenes
+
+The WebGL renderer in `../components/Tunnel.tsx` uses the mesh baked by `node scripts/flight-cat.mjs` from the project root. It projects the face onto the mesh, tracks the pointer, and shares lighting and airflow between scenes. `actions.ts` builds the props and bends the arms in 3D. Its progress parameter runs from zero to one for a gesture, with the normal activity continuing between interactions. The SVG clips remain available in the studio and as fallbacks.
+
+## Footwork
+
+The timing and stride curves live in `stride.ts`. Walk takes 5.8 seconds for a round trip, Skip takes 3 seconds, and Dance repeats the one-second rhythm of `party-19049214.gif`. The mesh blends foot movement below the hips in `actions.ts`. The SVG Walk and Skip clips convert the same curves to screen coordinates using leftLift and rightLift for the swing foot. The first control under each portfolio cat restores its original prop and task.
+
+## Facial motion and reference archive
+
+See [the motion archive](../../docs/cat-motion/README.md) for all six source clips, timing data, reference strips, expression controls and ideas for future clips. The automatic facial animation and editable presets are in [expression.ts](expression.ts).
+
+## Interactive SVG poses
+
+The portfolio uses `animateGlide` and `animateStation` in `rig.ts` to layer gestures onto the SVG clips. Hero drag changes the facing angle in both renderers. The SVG rig compresses and shifts the face in a three-quarter view, keeping both eyes visible at every turn angle. Wind and scroll adjust the bank angle. The project cat walks in and points toward the active summary, the profile cat waves, and the contact cat throws the envelope. The letter follows the gesture timeline so it only leaves the paws during a toss. A gesture during Walk, Skip or Dance raises both paws.
+
+`Mascot.tsx` tracks visible time and input. `createStridePlayer` in `stride.ts` blends steps and props over 400 ms in both renderers. Motion Studio samples the original clips directly so editing a frame stays deterministic.
+
+## Scroll choreography
+
+`useCatJourney.ts` measures the route and shares one pose between the departing and arriving cats. In `stride.ts`, `journeyPose` supplies a left-facing walk into Projects, a walk with a full turn into About and two dance beats into Contact. Both use the same yaw curve. The SVG route supplies the foot position and the progress stroke in both scroll directions. `withJourney` blends in the current station motion at each end. The middle of the route uses the same stride on both renderers even when their selected activities differ.
+
+## Airflow and interaction
+
+`airflow.ts` approximates the body with a tilted oval. The vertical gap depends on the projected height, bank angle and the distance from each incoming line to the center. Tracers slow down and bunch together at the windward surface. A warm highlight increases with the square of normalized wind speed. The streams split around the ears and paws and recover downstream with a small travelling wake. The 2D canvas and the Three.js line geometry and particles sample the same field. This is a visual approximation. The numeric drag display uses a separate fixed coefficient.
+
+`interaction.ts` maps pointer, click and focus targets to the cat's pointing direction. It also shares the flight yaw and shoulder motion. Run `node scripts/check-motion.mjs` to test the airflow, gait and expression curves.
+
+
+## First transition
+
+All stations share one WebGL renderer. The next scene prepares its geometry within 100 px of the viewport. The live canvas moves between stations at the route midpoint. Paused and reduced-motion stations use a snapshot so several can remain visible. The visibility observer stops frame callbacks when another station owns the cat or the page is hidden. SVG animation updates bound attributes directly. Rebuild the small-screen mesh with `node scripts/flight-cat.mjs --compact` after changing its shape. The 2D renderer skips airflow at full travel weight. Foot normals use the local deformation gradient to avoid rebuilding normals on the whole mesh. If ten active frames take over 290 ms, that canvas lowers its pixel ratio to 74% of its initial value for the rest of the mount.
+
+### Walking and eye direction
+
+The paced scroll targets four steps in 1.65 seconds into Projects and five in 2 seconds into About. The rate is a ceiling. Slow scrolling and reversing still sample the same foot positions. The last crossing keeps its dance tempo.
+
+The reference strips in docs/cat-motion show prominent dark pupils and sustained poses. Both renderers use createExpressionPlayer in expression.ts. The eyes stay open at rest, in wind and on the track. Selecting Dance adds a single 480 ms squint. Gestures open them and enlarge the pupils. A hover smile narrows both lids and a tap winks. At full route weight both stations use 86% opening and an 18-unit pupil radius. Both renderers use solid dark pupils without highlights.
+
+Forward uses the Walk clip. Backward faces away from travel with shorter steps and a 6.4-second round trip. On the first two tracks, scroll reversal blends into a backstep across 12% of the route while keeping the same planted foot.
+
+## Studio and portfolio playback
+
+Open `/?studio` for the illustrated preview. The library has 13 clips. Space toggles playback and the left and right arrow keys step at 60 frames per second when keyboard focus is outside the controls. Changing a clip or expression during playback blends from the displayed pose for 320 ms. Paused edits are immediate. Save pose includes overrides in JSON.
+
+Play on site passes the selected clip and expression in the URL. Playback uses the site's speed, interaction and wind settings. The wind tunnel hosts Glide, About hosts Reading, Contact hosts Delivery and Projects previews the remaining clips. Manual slider values stay in the editor. Each station can select the five extra gestures and facial styles independently.
+
+The reading cycle lasts 4.6 seconds. The gaze crosses two lines with a shorter return sweep and drops to the second line. A hand shifts as the book tilts near the end. Pointer input briefly takes priority. The same curve drives the 2D illustration and the 3D book, wrists and gaze. Named expression styles are explicit selections. Auto preserves the ordinary station reactions.
