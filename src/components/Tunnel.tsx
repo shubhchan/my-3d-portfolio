@@ -70,7 +70,7 @@ async function bodyGeometry(signal: AbortSignal, compact: boolean) {
   const cached = templates.get(compact);
   if (cached) return cached.clone();
   const bytes = await (
-    await fetch(compact ? "/flight-cat-lite.bin?v=2" : "/flight-cat.bin?v=2", {
+    await fetch(compact ? "./flight-cat-lite.bin?v=2" : "./flight-cat.bin?v=2", {
       signal,
     })
   ).arrayBuffer();

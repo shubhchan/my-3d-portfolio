@@ -560,7 +560,7 @@ figcaption {
   }
 }
 .tunnel:not(:has(.ready)) {
-  background-image: url("/wind.webp");
+  background-image: url("../wind.webp");
   background-size: auto 100%;
 }
 figure:not(:has(.ready, .flat-flight)) .rotate {

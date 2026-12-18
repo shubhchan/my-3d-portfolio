@@ -1,7 +1,7 @@
 import { Canvas } from "@react-three/fiber";
 import { Center, OrbitControls, useGLTF } from "@react-three/drei";
 function Cat() {
-  const { scene } = useGLTF("/cat.glb");
+  const { scene } = useGLTF("./cat.glb");
   return (
     <Center>
       <primitive object={scene} />
@@ -15,7 +15,7 @@ export default function PortfolioScene() {
         frameloop="demand"
         dpr={[1, 2]}
         camera={{ position: [0, 0.4, 3.4], fov: 38 }}
-        fallback={<a href="/cat.glb">Download cat model</a>}
+        fallback={<a href="./cat.glb">Download cat model</a>}
       >
         <hemisphereLight intensity={1.6} groundColor="#e0b4cb" />
         <directionalLight position={[3, 5, 4]} intensity={2} />
