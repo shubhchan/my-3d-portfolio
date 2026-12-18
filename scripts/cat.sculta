@@ -1,0 +1,123 @@
+# Cute Chibi Anime Cat (Z-up in Sculta, auto-converted to Y-up in GLB)
+units("m")
+
+# Body (sitting chibi torso)
+body = sphere(0.42, segs=40, rings=24)
+  | scale(0.95, 0.88, 1.12)
+  | move(0, 0, 0.44)
+  | mat("cream_fur", color=(0.98, 0.96, 0.94), roughness=0.55)
+
+# Fluffy chest tuft
+chest = sphere(0.24, segs=28, rings=16)
+  | scale(1.0, 0.65, 1.1)
+  | move(0, -0.28, 0.56)
+  | mat("white_tuft", color=(1.0, 0.99, 0.98), roughness=0.6)
+
+# Big Chibi Head
+head = sphere(0.56, segs=48, rings=32)
+  | scale(1.14, 0.96, 0.95)
+  | move(0, -0.02, 1.24)
+  | mat("cream_fur", color=(0.98, 0.96, 0.94), roughness=0.55)
+
+# Cute Ears (upright triangular anime cat ears)
+ear_l = cone(0.21, 0.025, 0.40, segs=24)
+  | scale(1.0, 0.55, 1.0)
+  | rot(10, -22, 8)
+  | move(-0.34, 0.02, 1.62)
+  | mat("cream_fur", color=(0.98, 0.96, 0.94), roughness=0.55)
+
+ear_r = cone(0.21, 0.025, 0.40, segs=24)
+  | scale(1.0, 0.55, 1.0)
+  | rot(10, 22, -8)
+  | move(0.34, 0.02, 1.62)
+  | mat("cream_fur", color=(0.98, 0.96, 0.94), roughness=0.55)
+
+inner_ear_l = cone(0.12, 0.015, 0.27, segs=20)
+  | scale(1.0, 0.4, 1.0)
+  | rot(12, -22, 8)
+  | move(-0.33, -0.05, 1.60)
+  | mat("sakura_pink", color=(1.0, 0.68, 0.76), roughness=0.45)
+
+inner_ear_r = cone(0.12, 0.015, 0.27, segs=20)
+  | scale(1.0, 0.4, 1.0)
+  | rot(12, 22, -8)
+  | move(0.33, -0.05, 1.60)
+  | mat("sakura_pink", color=(1.0, 0.68, 0.76), roughness=0.45)
+
+# Big Anime Eyes (iris + specular highlight)
+eye_l = sphere(0.115, segs=28, rings=18)
+  | scale(0.92, 0.45, 1.18)
+  | rot(0, 0, 12)
+  | move(-0.23, -0.50, 1.24)
+  | mat("anime_eye", color=(0.14, 0.14, 0.22), roughness=0.12)
+
+eye_r = sphere(0.115, segs=28, rings=18)
+  | scale(0.92, 0.45, 1.18)
+  | rot(0, 0, -12)
+  | move(0.23, -0.50, 1.24)
+  | mat("anime_eye", color=(0.14, 0.14, 0.22), roughness=0.12)
+
+highlight_l = sphere(0.036, segs=16, rings=12)
+  | scale(1.0, 0.5, 1.0)
+  | move(-0.20, -0.545, 1.29)
+  | mat("eye_sparkle", color=(1.0, 1.0, 1.0), emissive=(0.9, 0.95, 1.0), roughness=0.05)
+
+highlight_r = sphere(0.036, segs=16, rings=12)
+  | scale(1.0, 0.5, 1.0)
+  | move(0.26, -0.545, 1.29)
+  | mat("eye_sparkle", color=(1.0, 1.0, 1.0), emissive=(0.9, 0.95, 1.0), roughness=0.05)
+
+# Rosy Blush Cheeks
+cheek_l = sphere(0.075, segs=20, rings=12)
+  | scale(1.3, 0.35, 0.75)
+  | move(-0.34, -0.45, 1.11)
+  | mat("blush", color=(1.0, 0.58, 0.66), roughness=0.6)
+
+cheek_r = sphere(0.075, segs=20, rings=12)
+  | scale(1.3, 0.35, 0.75)
+  | move(0.34, -0.45, 1.11)
+  | mat("blush", color=(1.0, 0.58, 0.66), roughness=0.6)
+
+# Tiny Pink Nose
+nose = sphere(0.042, segs=16, rings=12)
+  | scale(1.2, 0.6, 0.8)
+  | move(0, -0.555, 1.16)
+  | mat("sakura_pink", color=(1.0, 0.55, 0.68), roughness=0.35)
+
+# Collar & Golden Bell
+collar = torus(0.31, 0.045, segs=36, rings=16)
+  | move(0, -0.02, 0.78)
+  | mat("collar_indigo", color=(0.35, 0.32, 0.88), roughness=0.35)
+
+bell = sphere(0.085, segs=24, rings=16)
+  | move(0, -0.34, 0.72)
+  | mat("gold_bell", color=(0.98, 0.78, 0.25), metallic=0.85, roughness=0.2)
+
+# Front & Back Paws
+paw_fl = sphere(0.11, segs=20, rings=14)
+  | scale(0.95, 1.25, 0.8)
+  | move(-0.18, -0.30, 0.11)
+  | mat("cream_fur", color=(0.98, 0.96, 0.94), roughness=0.55)
+
+paw_fr = sphere(0.11, segs=20, rings=14)
+  | scale(0.95, 1.25, 0.8)
+  | move(0.18, -0.30, 0.11)
+  | mat("cream_fur", color=(0.98, 0.96, 0.94), roughness=0.55)
+
+paw_bl = sphere(0.13, segs=20, rings=14)
+  | scale(1.0, 1.35, 0.75)
+  | move(-0.30, -0.05, 0.11)
+  | mat("cream_fur", color=(0.98, 0.96, 0.94), roughness=0.55)
+
+paw_br = sphere(0.13, segs=20, rings=14)
+  | scale(1.0, 1.35, 0.75)
+  | move(0.30, -0.05, 0.11)
+  | mat("cream_fur", color=(0.98, 0.96, 0.94), roughness=0.55)
+
+# Curled Sweeping Tail
+tail = tube([(0, 0.30, 0.18), (0.12, 0.46, 0.22), (0.26, 0.54, 0.32), (0.36, 0.50, 0.46), (0.38, 0.40, 0.60), (0.34, 0.32, 0.68)], r=0.072)
+  | mat("cream_fur", color=(0.98, 0.96, 0.94), roughness=0.55)
+
+tail_tip = sphere(0.085, segs=20, rings=14)
+  | move(0.34, 0.32, 0.68)
+  | mat("sakura_pink", color=(1.0, 0.76, 0.82), roughness=0.5)
