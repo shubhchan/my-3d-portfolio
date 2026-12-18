@@ -121,13 +121,28 @@ export function activity(
     }
     box(0.018, 0.151, 0.015, ice, 0, 0.04, 0.085, -0.27);
   } else if (mode === "Reading") {
+    // Hinge the covers toward the reader, with the spine nearest the viewer.
     for (const s of [-1, 1]) {
-      box(0.394, 0.408, 0.07, paper, s * 0.197, 0.03, -0.025, s * 0.115);
-      box(0.418, 0.418, 0.04, 0x187d86, s * 0.207, 0.012, 0.02, s * 0.115);
-      box(0.25, 0.014, 0.012, 0x8ce2d1, s * 0.207, 0.106, 0.045, s * 0.115);
-      box(0.155, 0.012, 0.012, 0x8ce2d1, s * 0.207, 0.058, 0.045, s * 0.115);
+      const cover = new T.Group();
+      cover.position.z = 0.098;
+      cover.rotation.y = s * 0.31;
+      prop.add(cover);
+      box(0.392, 0.402, 0.064, paper, s * 0.224, 0.018, -0.045, 0, cover);
+      box(0.43, 0.424, 0.03, 0x187d86, s * 0.215, 0, 0, 0, cover);
+      if (s === 1)
+        box(
+          0.074,
+          0.074,
+          0.008,
+          0xffca4e,
+          0.21,
+          0.06,
+          0.017,
+          Math.PI / 4,
+          cover,
+        );
     }
-    box(0.04, 0.405, 0.07, 0x104a56, 0, -0.01, 0.012);
+    box(0.048, 0.424, 0.05, 0x104a56, 0, 0, 0.098);
   } else {
     box(0.68, 0.421, 0.056, paper, 0, 0, 0);
     for (const s of [-1, 1])
@@ -222,9 +237,11 @@ export function activity(
         elbow.y = -0.28;
       }
       if (page) {
+        wrist.z = 0.627;
         wrist.y -= (s * page.bank) / 150;
         if (i) {
           wrist.x -= page.turn * 0.15;
+          wrist.z += page.turn * 0.068;
           wrist.y += page.turn * 0.13;
         }
       }

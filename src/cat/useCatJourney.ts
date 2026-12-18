@@ -1,3 +1,4 @@
+import { setCatOwner } from "./visibility";
 import { requestFrame, cancelFrame } from "./frames";
 import { paceScrolling } from "./scrollPace";
 import { journeys, journeyPose } from "./stride";
@@ -39,12 +40,15 @@ export function useCatJourney(paused: boolean) {
     const release = paused ? undefined : paceScrolling(reduced, () => speed);
     function reset() {
       last = 0;
-      for (const route of routes) route.ink.style.strokeDashoffset = "1";
+      for (const route of routes) {
+        route.trail.removeAttribute("data-active");
+        route.ink.style.strokeDashoffset = "1";
+      }
       for (const stop of stops) {
         stop.style.removeProperty("--air-strength");
         journeys.delete(stop);
         delete stop.dataset.journey;
-        stop.removeAttribute("data-cat-hidden");
+        setCatOwner(stop, true);
         for (const key of ["x", "y", "scale", "alpha", "bank"])
           stop.style.removeProperty("--travel-" + key);
       }
@@ -126,6 +130,7 @@ export function useCatJourney(paused: boolean) {
       );
       const k = smooth(t);
       routes.forEach((route, j) => {
+        route.trail.toggleAttribute("data-active", traveling && i === j);
         const start = points[j],
           end = points[j + 1];
         const sx = start.x,
@@ -183,7 +188,7 @@ export function useCatJourney(paused: boolean) {
         : null;
       const x = at ? at.x : a.x;
       const y = at ? seams[i] + at.y - 0.37 * size : a.y;
-      // Crossfade in real time, so stopping at the midpoint leaves one cat.
+      // Both stations sample the same pose before the midpoint handoff.
       const pose = traveling ? journeyPose(i, t, smooth(backward)) : undefined;
       const active = t < 0.5 ? i : i + 1;
       stops.forEach((stop, j) => {
@@ -191,7 +196,7 @@ export function useCatJourney(paused: boolean) {
           traveling && ((j === i && t < 0.56) || (j === i + 1 && t > 0.44));
         const status = paired ? "moving" : j === active ? "home" : "away";
         if (stop.dataset.journey !== status) stop.dataset.journey = status;
-        stop.toggleAttribute("data-cat-hidden", j !== active);
+        setCatOwner(stop, j === active);
         if (!paired || !pose) {
           journeys.delete(stop);
           return;

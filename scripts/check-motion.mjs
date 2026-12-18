@@ -144,10 +144,18 @@ for(const leg of [0,1]){
 }
 console.log('Forward and backward walks passed')
 
-// Both baked meshes should need one small upload for each animated attribute.
+// Check the packed layout consumed by the renderer, including the baked normals.
 for (const name of ['flight-cat', 'flight-cat-lite']) {
   const bytes = readFileSync(new URL('../public/' + name + '.bin', import.meta.url))
   const count = bytes.readUInt32LE(0) / 3
+  const normals = 4 + count * 12
+  const indices = normals + count * 6
+  assert.equal((bytes.length - indices) % 6, 0)
+  for(let i=normals;i<indices;i+=6){
+    const length=Math.hypot(bytes.readInt16LE(i),bytes.readInt16LE(i+2),bytes.readInt16LE(i+4))
+    assert.ok(Math.abs(length-32767)<1,name+' invalid normal')
+  }
+  for(let i=indices;i<bytes.length;i+=2)assert.ok(bytes.readUInt16LE(i)<count)
   let feet = 0
   for (let vertex = 0; vertex < count; vertex++) {
     if (bytes.readFloatLE(8 + vertex * 12) < -.6) {
@@ -158,7 +166,12 @@ for (const name of ['flight-cat', 'flight-cat-lite']) {
 }
 console.log('Packed walking meshes passed')
 
-const {frameBudget,isSoftware}=await load("graphics")
+const {frameBudget,isSoftware,renderDensity}=await load("graphics")
+for (const scale of [1,.84,.7,.58]) {
+  assert.equal(renderDensity(745,475,1,scale),1)
+  assert.ok(renderDensity(745,475,1,scale,false)>=1.2)
+  assert.ok(renderDensity(440,324,2,scale)>=1.6)
+}
 assert.equal(isSoftware({getExtension:()=>null,getParameter:()=>"ANGLE (Google SwiftShader)"}),true)
 assert.equal(isSoftware({getExtension:()=>null,getParameter:()=>"Intel Iris Xe"}),false)
 for(const fps of [60,120,144]){

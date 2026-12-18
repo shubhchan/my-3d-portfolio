@@ -72,13 +72,15 @@ function ObjectInHands({ p, overlay = false }: { p: Pose; overlay?: boolean }) {
       {p.prop === "book" && (
         <>
           <path
-            d="M202 480q111-14 171 29 77-43 171-29v158q-92-9-171 32-72-39-171-32Z"
-            fill="#82caba"
+            d="M210 491V470Q296 455 373 490Q450 455 536 470V491L373 518Z"
+            fill="#fff6e3"
           />
           <path
-            d="M373 509V670M219 457q86-10 154 32 74-42 154-32"
-            fill="none"
+            d="M202 481L373 502L544 481V637L373 663L202 637Z"
+            fill="#28878a"
           />
+          <path d="M365 501H381V663H365Z" fill="#104a56" strokeWidth="3" />
+          <path d="M458 511l19 19-19 19-19-19Z" fill="#ffca4e" stroke="none" />
         </>
       )}
       {p.prop === "letter" && (

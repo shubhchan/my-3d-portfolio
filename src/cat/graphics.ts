@@ -73,29 +73,50 @@ export function frameBudget() {
 // Probe only when Auto is actually requested. The first live renderer takes
 // ownership of this context, avoiding a second GPU allocation during startup.
 let reserved: WebGL2RenderingContext | undefined;
-export function openContext(antialias: boolean, automatic: boolean) {
+function openContext(automatic: boolean) {
   const context = document.createElement("canvas").getContext("webgl2", {
     alpha: true,
-    antialias,
+    antialias: true,
     failIfMajorPerformanceCaveat: automatic,
   });
   if (!context) return;
-  if (automatic && isSoftware(context)) {
+  if (isSoftware(context)) {
+    // Forced software 3D is substantially faster supersampled than with MSAA.
+    if (!automatic) {
+      const alternate = document.createElement("canvas").getContext("webgl2", {
+        alpha: true,
+        antialias: false,
+      });
+      if (!alternate) return context;
+      context.getExtension("WEBGL_lose_context")?.loseContext();
+      return alternate;
+    }
     context.getExtension("WEBGL_lose_context")?.loseContext();
     return;
   }
   return context;
 }
 export function prepareAuto() {
-  reserved ??= openContext(
-    innerWidth >= 1110 && !matchMedia("(pointer: coarse)").matches,
-    true,
-  );
+  reserved ??= openContext(true);
   return !!reserved;
 }
-export function takeContext(antialias: boolean, automatic: boolean) {
+export function takeContext(automatic: boolean) {
   const context = reserved;
   reserved = undefined;
   if (context && !context.isContextLost()) return context;
-  return openContext(antialias, automatic);
+  return openContext(automatic);
+}
+
+// Keep one backing pixel per CSS pixel even on slow frames. Only spend
+// additional samples on high-density displays, within the canvas budget.
+export function renderDensity(
+  w: number,
+  h: number,
+  dpr: number,
+  quality: number,
+  multisampled = true,
+) {
+  const limit = Math.sqrt(2200000 / Math.max(1, w * h));
+  const native = Math.min(multisampled ? dpr : Math.max(1.5, dpr), 2, limit);
+  return Math.max(1, native * Math.max(0.8, quality));
 }

@@ -1,5 +1,10 @@
 import { bodyShader } from "../cat/bodyShader";
-import { frameBudget, takeContext, type Fallback } from "../cat/graphics";
+import {
+  frameBudget,
+  renderDensity,
+  takeContext,
+  type Fallback,
+} from "../cat/graphics";
 import { requestFrame, cancelFrame } from "../cat/frames";
 import { createPerformance, type Choice } from "../cat/performance";
 import { clips, reading } from "../cat/rig";
@@ -26,12 +31,17 @@ import * as T from "three";
 // between stations so they share the context and compiled shader programs.
 let shared: T.WebGLRenderer | undefined;
 let users = 0;
-function acquireRenderer(antialias: boolean, automatic: boolean) {
+function acquireRenderer(automatic: boolean) {
   if (!shared) {
-    const context = takeContext(antialias, automatic);
+    const context = takeContext(automatic);
     if (!context) return;
     const canvas = context.canvas as HTMLCanvasElement;
-    shared = new T.WebGLRenderer({ canvas, context, antialias, alpha: true });
+    shared = new T.WebGLRenderer({
+      canvas,
+      context,
+      antialias: context.getContextAttributes()?.antialias,
+      alpha: true,
+    });
     shared.debug.onShaderError = (gl, program, vertex, fragment) => {
       console.warn(
         "Switching to SVG",
@@ -60,7 +70,7 @@ async function bodyGeometry(signal: AbortSignal, compact: boolean) {
   const cached = templates.get(compact);
   if (cached) return cached.clone();
   const bytes = await (
-    await fetch(compact ? "/flight-cat-lite.bin" : "/flight-cat.bin", {
+    await fetch(compact ? "/flight-cat-lite.bin?v=2" : "/flight-cat.bin?v=2", {
       signal,
     })
   ).arrayBuffer();
@@ -71,17 +81,17 @@ async function bodyGeometry(signal: AbortSignal, compact: boolean) {
   const pos = new Float32Array(bytes, 4, length);
   const geom = new T.BufferGeometry();
   geom.setIndex(
-    new T.BufferAttribute(new Uint16Array(bytes, 4 + length * 4), 1),
+    new T.BufferAttribute(new Uint16Array(bytes, 4 + length * 6), 1),
   );
   geom.setAttribute("position", new T.BufferAttribute(pos, 3));
-  geom.computeVertexNormals();
-  const uv = [];
-  for (let i = 0; i < pos.length; i += 3)
-    uv.push(
-      pos[i + 2] > 0 ? 0.5 + pos[i] * 0.65 : 0,
-      0.5 + (pos[i + 1] - 0.36) * 0.65,
-    );
-  geom.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geom.setAttribute(
+    "normal",
+    new T.BufferAttribute(
+      new Int16Array(bytes, 4 + length * 4, length),
+      3,
+      true,
+    ),
+  );
   geom.computeBoundingSphere();
   templates.set(compact, geom);
   return geom.clone();
@@ -113,8 +123,9 @@ function streamlines(compact: boolean) {
     indices: number[] = [];
   const rows = compact ? 36 : 52;
   for (let row = 0; row < rows; row++) {
-    const level =
-      (row % 2 ? 1 : -1) * (0.032 + (Math.floor(row / 2) * 2.55) / rows);
+    // Interleave inner and outer pairs so reducing draw count still covers the figure.
+    const pair = (Math.floor(row / 2) * 11) % (rows / 2);
+    const level = (row % 2 ? 1 : -1) * (0.032 + (pair * 2.55) / rows);
     for (let i = 0; i <= segments; i++) {
       const v = xyz.length / 3;
       xyz.push((12 * i) / segments - 6, level, Math.sin(row * 51.74));
@@ -202,6 +213,10 @@ function streamlines(compact: boolean) {
     particles,
     particleMat,
     lines: new T.LineSegments(geo, mat),
+    detail(scale: number) {
+      geo.setDrawRange(0, Math.ceil((rows * scale) / 2) * 4 * segments);
+      dots.setDrawRange(0, Math.ceil(dots.attributes.position.count * scale));
+    },
     update(
       field: ReturnType<typeof airField>,
       clock: number,
@@ -255,7 +270,7 @@ export default function Tunnel(settings: Settings) {
         geo.dispose();
         return;
       }
-      const acquired = acquireRenderer(!compact, state.current.automatic);
+      const acquired = acquireRenderer(state.current.automatic);
       if (!acquired) {
         geo.dispose();
         state.current.onUnavailable(
@@ -286,6 +301,7 @@ export default function Tunnel(settings: Settings) {
       // Reduced motion and Pause can display several stations simultaneously.
       const snapshot = document.createElement("canvas");
       snapshot.style.cssText = canvas.style.cssText;
+
       let width = 0,
         height = 0,
         density = 1;
@@ -363,6 +379,8 @@ export default function Tunnel(settings: Settings) {
       invalidate.current = schedule;
       let drawn = false;
       const budget = frameBudget();
+      const multisampled =
+        renderer.getContext().getContextAttributes()?.antialias ?? false;
 
       function resize() {
         const w = target.clientWidth,
@@ -370,20 +388,21 @@ export default function Tunnel(settings: Settings) {
         const scale = mode
           ? Math.min(h, w) / 2.48
           : Math.min(h / 2.76, w / 2.52);
-        camera.left = -w / scale / 2;
-        camera.right = -camera.left;
-        camera.top = h / scale / 2;
-        camera.bottom = -camera.top;
-        camera.updateProjectionMatrix();
-        // Limit fill cost on dense screens and ultrawide displays.
-        const ratio = Math.min(
-          devicePixelRatio,
-          compact ? 1.25 : 1.5,
-          Math.sqrt(1800000 / Math.max(1, w * h)),
-        );
         width = w;
         height = h;
-        density = ratio * budget.scale;
+        camera.left = -width / scale / 2;
+        camera.right = -camera.left;
+        camera.top = height / scale / 2;
+        camera.bottom = -camera.top;
+        camera.updateProjectionMatrix();
+        density = renderDensity(
+          width,
+          height,
+          devicePixelRatio,
+          budget.scale,
+          multisampled,
+        );
+        flow?.detail(budget.scale);
         previous = "";
         schedule();
       }
@@ -669,8 +688,9 @@ export default function Tunnel(settings: Settings) {
           canvas.height !== Math.floor(height * density)
         )
           renderer.setDrawingBufferSize(width, height, density);
-        if (!still && canvas.parentElement !== target)
+        if (!still && canvas.parentElement !== target) {
           target.replaceChildren(canvas);
+        }
         try {
           renderer.render(scene, camera);
         } catch (error) {

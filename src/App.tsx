@@ -14,7 +14,7 @@ import Mascot from "./cat/Mascot";
 import type { Activity } from "./cat/actions";
 
 import { useEffect } from "react";
-import { Sun, Moon, Pause, Play, Rotate3d, Wind } from "lucide-react";
+import { Sun, Moon } from "lucide-react";
 import { lazy, Suspense, useState, type ComponentType } from "react";
 import {
   ArrowDown,
@@ -271,14 +271,6 @@ function Drawing({
             strokeDasharray="1 8"
             strokeWidth="4"
           />
-          <path d="M8 230H452M230 8V452" strokeDasharray="5 8" />
-          <circle className="trace" cx="230" cy="230" r="165" pathLength="1" />
-          <path d="M40 70V40H70M390 40H420V70M420 390V420H390M70 420H40V390" />
-          <path
-            d="M20 230H60M400 230H440M230 20V60M230 400V440"
-            stroke="var(--signal)"
-            strokeWidth="2"
-          />
         </svg>
         <Mascot
           motion={motion}
@@ -371,7 +363,7 @@ function Portfolio() {
   const automatic = mode === "auto";
   const flat = mode === "2d" || !!fallback;
   const onUnavailable = (reason: Fallback) => setFallback(reason);
-  const [paused, pause] = useState(false);
+  const paused = false;
   useCatJourney(paused);
   function switchCat(next: Preference) {
     if (next === mode && !fallback) return;
@@ -393,9 +385,6 @@ function Portfolio() {
     } else changeMode();
   }
   const [angle, turn] = useState(0);
-  const cd = 0.4208; // Fixed drag coefficient for the wind tunnel.
-  const pressure = 0.5 * 1.225 * speed ** 2 * 0.08;
-  const drag = (cd * pressure).toFixed(1);
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) =>
@@ -463,58 +452,9 @@ function Portfolio() {
             </a>
           </div>
         </header>
-        <div className="baseline">
-          <div className="instrument">
-            <b>01</b> Wind tunnel
-          </div>
-          <label className="speed">
-            <Wind size={20} /> Wind speed{" "}
-            <input
-              type="range"
-              aria-label="Wind speed"
-              min="5"
-              max="50"
-              value={speed}
-              onChange={(e) => change(+e.target.value)}
-            />
-            <output>{speed} m/s</output>
-          </label>
-          <div className="metric">
-            <svg viewBox="0 0 76 34" fill="none">
-              <path d="M1 1V33H75" stroke="currentColor" opacity=".45" />
-              <path
-                d="M1 32Q37 32 73 2"
-                stroke="var(--signal)"
-                strokeWidth="1.8"
-              />
-              <circle
-                cx={1 + (72 * speed) / 50}
-                cy={32 - 30 * (speed / 50) ** 2}
-                r="3.5"
-                fill="var(--signal)"
-              />
-            </svg>{" "}
-            Drag <output>{drag} N</output>
-          </div>
-          <button
-            className="play"
-            aria-label={paused ? "Play animations" : "Pause animations"}
-            onClick={() => pause(!paused)}
-          >
-            {paused ? <Play /> : <Pause />}
-          </button>
-        </div>
         <main>
           <div className="intro">
-            <strong>
-              <svg width="20" viewBox="0 0 13 11" aria-hidden="true">
-                <path
-                  fill="currentColor"
-                  d="M1 1h4v1h1v1h1V2h1V1h4v1h1v4h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H2V7H1V6H0V2h1Z"
-                />
-              </svg>
-              {profile.name}
-            </strong>
+            <strong>{profile.name}</strong>
             <h1>
               Full Stack
               <br />
@@ -561,6 +501,7 @@ function Portfolio() {
             )}
             <div
               className="rotate"
+              title="Drag to rotate"
               role="slider"
               aria-label="Rotate cat"
               aria-description="Use the left and right arrow keys to rotate. Home resets the view."
@@ -619,17 +560,23 @@ function Portfolio() {
                   </button>
                 ))}
               </div>
+              <input
+                className="wind-slider"
+                type="range"
+                aria-label="Wind speed"
+                aria-valuetext={`${speed} m/s`}
+                title={`Wind speed · ${speed} m/s`}
+                min="5"
+                max="50"
+                value={speed}
+                onChange={(e) => change(+e.target.value)}
+              />
               <span className="render-status" role="status">
-                {fallback === "lost" ? (
-                  "2D · Retry 3D"
-                ) : fallback === "unavailable" ? (
-                  "WebGL unavailable"
-                ) : (
-                  <>
-                    {!flat && <Rotate3d size={15} />}
-                    {automatic && (flat ? "2D · " : "3D · ")}Drag to rotate
-                  </>
-                )}
+                {fallback === "lost"
+                  ? "2D · Retry 3D"
+                  : fallback === "unavailable"
+                    ? "WebGL unavailable"
+                    : ""}
               </span>
             </figcaption>
           </figure>
@@ -674,9 +621,8 @@ function Portfolio() {
             arm along a curve from shoulder to paw.
           </p>
           <p>
-            The wind tunnel uses shaders to draw streams of air. I linked the
-            wind speed control to a simplified drag equation so you can see the
-            force change as the streams speed up.
+            The wind tunnel uses shaders to draw streams of air. Move the slider
+            under the cat to change how fast the air flows around it.
           </p>
           <div className="demo-links">
             <a href="?studio">

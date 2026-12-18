@@ -62,7 +62,15 @@ async function verify(disabled) {
       );
       await style("3D").click();
       await mesh.waitFor();
-      await page.waitForTimeout(650);
+      await page.waitForTimeout(1700);
+      assert.ok(
+        await mesh.evaluate(
+          (canvas) =>
+            canvas.width >= canvas.clientWidth &&
+            canvas.height >= canvas.clientHeight,
+        ),
+        "The hero was upscaled from a smaller drawing buffer",
+      );
       await page.evaluate(() =>
         document
           .getElementById("about")
