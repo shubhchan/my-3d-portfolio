@@ -100,7 +100,7 @@ export function useCatJourney(paused: boolean) {
           speed,
           Math.max(
             i < 2 ? 165 : 260,
-            (until + Math.max(0, distance)) / [2.8, 3.2, 2.6][i],
+            (until + Math.max(0, distance)) / [2.8, 3.2, 2.6][i % 3],
           ),
         );
       const moving = until > 0 && distance > 0;
@@ -167,7 +167,7 @@ export function useCatJourney(paused: boolean) {
             ? start.y - seams[j] + 0.37 * start.size
             : -routes[j - 1].bottom - controls[j] - 0.13 * start.size;
         const ey =
-          phone || j === 2
+          phone || j === routes.length - 1
             ? end.y - seams[j] + 0.37 * end.size
             : route.height + route.inset + 0.87 * end.size;
         const right = w * 0.948;
@@ -177,9 +177,12 @@ export function useCatJourney(paused: boolean) {
           d += `C${right} ${sy} ${right} ${sy + 24} ${right} ${sy + 110} V-72`;
           d += `C${right} 0 ${ex} ${bend} ${ex} ${ey}`;
         } else {
-          const mid = route.height * 0.52;
+          const dy = ey - sy;
+          const c1y = sy + dy * 0.48;
+          const c2y = sy + dy * 0.52;
           const offset = phone ? w * 0.32 : 0;
-          d += `C${sx + offset} ${mid} ${ex + offset} ${mid} ${ex} ${ey}`;
+          const lead = phone ? 0 : (ex - sx) * 0.14;
+          d += `C${sx + offset - lead} ${c1y} ${ex + offset + lead} ${c2y} ${ex} ${ey}`;
         }
         if (route.geometry !== d) {
           route.geometry = d;

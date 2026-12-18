@@ -471,7 +471,7 @@ footer a[href="#hero"] {
   .drawing {
     width: min(72%, 340px);
   }
-  #about .drawing,
+  #lab .drawing,
   #skills .drawing,
   #goodies .drawing {
     order: 0;
@@ -642,7 +642,7 @@ figure:not(:has(.ready, .flat-flight)) .rotate {
   position: absolute;
   width: 96%;
 }
-#about .drawing,
+#lab .drawing,
 #skills .drawing,
 #goodies .drawing {
   order: 1;
@@ -654,7 +654,7 @@ figure:not(:has(.ready, .flat-flight)) .rotate {
   .drawing {
     width: min(82%, 330px);
   }
-  #about .drawing,
+  #lab .drawing,
   #skills .drawing,
   #goodies .drawing {
     order: 0;
@@ -724,7 +724,9 @@ section:before {
 .station .drawing {
   width: 100%;
 }
-#about .station {
+#lab .station,
+#skills .station,
+#goodies .station {
   order: 1;
 }
 .steps {
@@ -750,7 +752,9 @@ section:before {
   .station {
     width: min(82%, 330px);
   }
-  #about .station {
+  #lab .station,
+  #skills .station,
+  #goodies .station {
     order: 0;
   }
 }
