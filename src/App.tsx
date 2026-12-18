@@ -62,7 +62,6 @@ function Projects() {
   const [group, select] = useState<keyof typeof groups>("Featured");
   return (
     <div className="portfolio-list">
-      <small className="tag">02 / Portfolio</small>
       <h2>Selected work</h2>
       <div className="filters" role="group" aria-label="Project category">
         {(Object.keys(groups) as (keyof typeof groups)[]).map((key) => (
@@ -607,7 +606,6 @@ function Portfolio() {
           paused={paused}
         />
         <div>
-          <small className="tag">03 / Profile</small>
           <h2>About me</h2>
           <p>
             I’m {profile.name}. I work across mobile apps, web interfaces, and
@@ -616,13 +614,9 @@ function Portfolio() {
           </p>
           <h3>Behind the 3D</h3>
           <p>
-            I built the cat’s body from a single mesh in Three.js. To make the
-            cat walk, I move the vertices below its hips. For a wave, I bend the
-            arm along a curve from shoulder to paw.
-          </p>
-          <p>
-            The wind tunnel uses shaders to draw streams of air. Move the slider
-            under the cat to change how fast the air flows around it.
+            The cat’s body is a single deformed mesh in Three.js—walking
+            animates vertices below the hips, waving bends the arm along a
+            cubic curve, and the wind tunnel streams react live to airspeed.
           </p>
           <div className="demo-links">
             <a href="?studio">
@@ -676,7 +670,6 @@ function Portfolio() {
             paused={paused}
           />
           <div>
-            <small className="tag">04 / Contact</small>
             <h2>Let’s work together</h2>
             <a className="pill" href={`mailto:${profile.email}`}>
               {profile.email} <ArrowUpRight />
