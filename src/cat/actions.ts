@@ -76,74 +76,12 @@ function limb(side: number, mat: T.Material) {
   return { mesh, bend };
 }
 
-// Move only the vertices below the hips, blending into the single body mesh.
-export function feet(geo: T.BufferGeometry) {
-  const position = geo.getAttribute("position");
-  const original = position.array.slice();
-  const normals = geo.getAttribute("normal");
-  const restNormals = normals.array.slice();
-  const affected: number[] = [];
-  const weight: number[] = [];
-  const gradient: number[] = [];
-  for (let i = 0; i < position.count; i++) {
-    const t = T.MathUtils.clamp((-position.getY(i) - 0.6) / 0.295, 0, 1);
-    if (!t) continue;
-    affected.push(i);
-    weight.push(t * t * (3 - 2 * t));
-    gradient.push((-6 * t * (1 - t)) / 0.295);
-  }
-  // The baked mesh groups both feet together. Derive the span from the
-  // actual indices so older cached meshes still animate correctly.
-  const first = affected[0] ?? 0;
-  const span = affected.length ? affected[affected.length - 1] - first + 1 : 0;
-  const dynamic = [position, normals].filter(
-    (attribute): attribute is T.BufferAttribute =>
-      attribute instanceof T.BufferAttribute,
-  );
-  for (const attribute of dynamic) attribute.setUsage(T.DynamicDrawUsage);
-  const normal = new T.Vector3();
-  let previous: ReturnType<typeof stride> | undefined;
-  let lastAmount = 0;
-  return (pose: ReturnType<typeof stride>, amount: number) => {
-    // Scroll poses can stay unchanged for many frames between wheel events.
-    if (amount === lastAmount && (!amount || previous === pose)) return;
-    lastAmount = amount;
-    previous = pose;
-    for (let j = 0; j < affected.length; j++) {
-      const i = affected[j],
-        k = i * 3;
-      const foot = original[k] < 0 ? pose.left : pose.right;
-      const w = weight[j] * amount;
-      position.setXYZ(
-        i,
-        original[k] + foot.x * w,
-        original[k + 1] + foot.y * w,
-        original[k + 2] + foot.z * w,
-      );
-      // Inverse transpose of the smooth vertical displacement gradient.
-      // Only the feet need new normals, not every triangle in the body.
-      const g = gradient[j] * amount;
-      normal.fromArray(restNormals, k);
-      normal.y -=
-        (g * (normal.x * foot.x + normal.y * foot.y + normal.z * foot.z)) /
-        (1 + g * foot.y);
-      normal.normalize();
-      normals.setXYZ(i, normal.x, normal.y, normal.z);
-    }
-    for (const attribute of dynamic) {
-      attribute.clearUpdateRanges();
-      if (span) attribute.addUpdateRange(first * 3, span * 3);
-    }
-    position.needsUpdate = normals.needsUpdate = true;
-  };
-}
 export function activity(
   cat: T.Group,
   mat: T.Material,
   mode: Activity,
-  geo: T.BufferGeometry,
+  moveFeet: (pose: ReturnType<typeof stride>, amount: number) => void,
 ) {
-  const moveFeet = feet(geo);
   const prop = new T.Group();
   const gift = new T.Group();
   cat.add(gift);

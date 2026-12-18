@@ -1,14 +1,14 @@
+import { bodyShader } from "../cat/bodyShader";
+import { frameBudget, takeContext, type Fallback } from "../cat/graphics";
+import { requestFrame, cancelFrame } from "../cat/frames";
 import { createPerformance, type Choice } from "../cat/performance";
 import { clips, reading } from "../cat/rig";
 import { watchCat } from "../cat/visibility";
 import { armSwing, gestureAim, flightYaw } from "../cat/interaction";
 import { airField, flightTilt } from "../cat/airflow";
 import {
-  eyePath,
   gazeAxis,
   createExpressionPlayer,
-  pupilY,
-  mouthPaths,
   neutralFace,
 } from "../cat/expression";
 import {
@@ -18,7 +18,7 @@ import {
   withJourney,
   type Step,
 } from "../cat/stride";
-import { activity, feet, type Activity } from "../cat/actions";
+import { activity, type Activity } from "../cat/actions";
 import { useEffect, useRef } from "react";
 import * as T from "three";
 
@@ -26,8 +26,22 @@ import * as T from "three";
 // between stations so they share the context and compiled shader programs.
 let shared: T.WebGLRenderer | undefined;
 let users = 0;
-function acquireRenderer(antialias: boolean) {
-  shared ??= new T.WebGLRenderer({ antialias, alpha: true });
+function acquireRenderer(antialias: boolean, automatic: boolean) {
+  if (!shared) {
+    const context = takeContext(antialias, automatic);
+    if (!context) return;
+    const canvas = context.canvas as HTMLCanvasElement;
+    shared = new T.WebGLRenderer({ canvas, context, antialias, alpha: true });
+    shared.debug.onShaderError = (gl, program, vertex, fragment) => {
+      console.warn(
+        "Switching to SVG",
+        gl.getProgramInfoLog(program),
+        gl.getShaderInfoLog(vertex),
+        gl.getShaderInfoLog(fragment),
+      );
+      canvas.dispatchEvent(new Event("shadererror"));
+    };
+  }
   users++;
   return shared;
 }
@@ -39,81 +53,6 @@ function releaseRenderer(renderer: T.WebGLRenderer) {
   shared = undefined;
 }
 
-function faceTexture(scale: number) {
-  const canvas = document.createElement("canvas");
-  // Upload only the facial region, at the display density.
-  canvas.width = 224 * scale;
-  canvas.height = 160 * scale;
-  const c = canvas.getContext("2d", { willReadFrequently: true })!;
-  c.scale(scale, scale);
-  c.translate(-261, -250);
-  c.lineJoin = "round";
-  c.lineCap = "round";
-  const texture = new T.CanvasTexture(canvas);
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.repeat.set(746 / 224, 746 / 160);
-  texture.offset.set(-261 / 224, -(746 - 410) / 160);
-  texture.generateMipmaps = false;
-  texture.minFilter = T.LinearFilter;
-  let previous = "";
-  function paint(
-    dx: number,
-    dy: number,
-    face: ReturnType<ReturnType<typeof createExpressionPlayer>>,
-  ) {
-    const { mouth, mouthWidth, leftEye, rightEye } = face;
-    // Cache only identical-looking frames. Draw using the unrounded values.
-    const key = [
-      dx,
-      dy,
-      face.pupilRadius,
-      leftEye * 36,
-      rightEye * 36,
-      mouth * 42,
-      mouthWidth * 23,
-    ]
-      .map((v) => Math.round(v * 4))
-      .join("/");
-    if (previous === key) return;
-    previous = key;
-    // Opaque fur at the clamped UV edges lets the face and body share one draw.
-    c.fillStyle = "#ffb735";
-    c.fillRect(261, 250, 224, 160);
-    c.strokeStyle = "#160f0c";
-    c.lineWidth = 4;
-    for (const [x, lid] of [
-      [317, leftEye],
-      [423, rightEye],
-    ]) {
-      c.save();
-      c.translate(x, 295);
-      const eye = new Path2D(eyePath(lid));
-      c.fillStyle = "#fffffe";
-      c.fill(eye);
-      c.save();
-      c.clip(eye);
-      c.beginPath();
-      c.ellipse(dx, pupilY(dy, lid), face.pupilRadius, 22, 0, 0, Math.PI * 2);
-      c.fillStyle = "#120d11";
-      c.fill();
-      c.restore();
-      c.stroke(eye);
-      c.restore();
-    }
-    const { jaw, tongue } = mouthPaths(mouth, mouthWidth);
-    const shape = new Path2D(jaw);
-    c.fillStyle = "#bd545c";
-    c.fill(shape);
-    c.save();
-    c.clip(shape);
-    c.fillStyle = "#ffaaa2";
-    c.fill(new Path2D(tongue));
-    c.restore();
-    c.stroke(shape);
-    texture.needsUpdate = true;
-  }
-  return { texture, paint };
-}
 // Cache only the two pristine CPU meshes. Each station deforms its own
 // copy, so a walking pose can never leak into the next station.
 const templates = new Map<boolean, T.BufferGeometry>();
@@ -148,28 +87,26 @@ async function bodyGeometry(signal: AbortSignal, compact: boolean) {
   return geom.clone();
 }
 
-function tracers(compact: boolean) {
-  const dots = new T.BufferGeometry();
-  const points: number[] = [];
-  for (let k = 1; k <= (compact ? 200 : 420); k++)
-    points.push(
-      (((k * 0.61803398875) % 1) - 0.5) * 6.4,
-      (((k * 0.41421356237) % 1) - 0.5) * 2.8,
-      -1.15,
-    );
-  dots.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(points, 3).setUsage(T.DynamicDrawUsage),
-  );
-  const particleMat = new T.PointsMaterial({
-    size: 1.6,
-    transparent: true,
-    opacity: 0.5,
-    color: 0x93dfff,
-  });
-  const particles = new T.Points(dots, particleMat);
-  return { dots, points, particleMat, particles };
-}
+// The CPU computes one projected silhouette. Static streamline vertices and
+// tracer seeds use the same deflection and wake as the Canvas2D air field.
+const airVertex = `
+ uniform vec4 obstacle;
+ uniform vec2 center;
+ uniform float nose,clock;
+ float heightAt(float x,float h){
+   float side=h<0.?-1.:1.;
+   float radius=obstacle.x,span=obstacle.y,skew=obstacle.z,wind=obstacle.w;
+   float dx=x-center.x+side*skew;
+   float level=abs(h);
+   float upstream=max(.42,span-side*skew);
+   float width=dx<0.?.56*upstream+.18*level:span*(1.03+.22*level);
+   float influence=exp(-.5*dx*dx/(width*width));
+   float impact=exp(-12.*(x-nose)*(x-nose)-62.*h*h);
+   float gap=radius*influence*(1.-.82*impact);
+   float downstream=max(0.,x-center.x-span);
+   float wake=downstream*(.025+.075*wind)*exp(1.-downstream-1.8*level)*sin(6.*downstream-4.*clock);
+   return side*length(vec2(h,gap))+center.y*influence+wake;
+ }`;
 function streamlines(compact: boolean) {
   const segments = compact ? 96 : 160;
   const xyz: number[] = [],
@@ -186,28 +123,59 @@ function streamlines(compact: boolean) {
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
-  const displaced = new T.BufferAttribute(
-    new Float32Array(xyz.length / 3),
-    1,
-  ).setUsage(T.DynamicDrawUsage);
-  geo.setAttribute("streamY", displaced);
   geo.setIndex(indices);
+  const uniforms = {
+    clock: { value: 0 },
+    day: { value: 0 },
+    opacity: { value: 1 },
+    nose: { value: 0 },
+    pressure: { value: 0 },
+    obstacle: { value: new T.Vector4() },
+    center: { value: new T.Vector2() },
+    pointSize: { value: 1.6 },
+  };
+  const dots = new T.BufferGeometry();
+  const seeds = [];
+  for (let k = 1; k <= (compact ? 200 : 420); k++)
+    seeds.push(
+      ((k * 0.61803398875) % 1) * 6.4,
+      (((k * 0.41421356237) % 1) - 0.5) * 2.8,
+      0.6 + ((k - 1) % 6) / 9,
+    );
+  dots.setAttribute("position", new T.Float32BufferAttribute(seeds, 3));
+  const particleMat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms,
+    vertexShader:
+      airVertex +
+      `
+      uniform float pointSize;
+      void main(){
+        float h=position.y;
+        float x=mod(position.x+clock*position.z,6.4)-3.2;
+        float d=x-nose;
+        x-=.73*d*exp(-6.*d*d-4.*h*h);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(x,heightAt(x,h),-1.15,1.);
+        gl_PointSize=pointSize;
+      }`,
+    fragmentShader: `
+      uniform float day,opacity;
+      void main(){gl_FragColor=vec4(mix(vec3(.58,.87,1.),vec3(.09,.35,.53),day),.46*opacity);}`,
+  });
+  const particles = new T.Points(dots, particleMat);
+  particles.frustumCulled = false;
   const mat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: {
-      clock: { value: 0 },
-      day: { value: 0 },
-      opacity: { value: 1 },
-      nose: { value: 0 },
-      pressure: { value: 0 },
-    },
-    vertexShader: `
- attribute float streamY;
+    uniforms,
+    vertexShader:
+      airVertex +
+      `
  varying vec3 coord;
  void main(){
    coord=position;
-   gl_Position=projectionMatrix*modelViewMatrix*vec4(position.x,streamY,-1.1,1.);
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(position.x,heightAt(position.x,position.y),-1.1,1.);
  }`,
     fragmentShader: `
  uniform float clock,day,opacity,nose,pressure;
@@ -230,22 +198,30 @@ function streamlines(compact: boolean) {
  }`,
   });
   return {
-    ...tracers(compact),
+    dots,
+    particles,
+    particleMat,
     lines: new T.LineSegments(geo, mat),
     update(
       field: ReturnType<typeof airField>,
       clock: number,
       day: boolean,
       opacity: number,
+      density: number,
     ) {
       mat.uniforms.nose.value = field.nose;
       mat.uniforms.pressure.value = field.pressure;
       mat.uniforms.clock.value = clock;
       mat.uniforms.day.value = Number(day);
       mat.uniforms.opacity.value = opacity;
-      for (let n = 0; n < displaced.count; n++)
-        displaced.array[n] = field(xyz[n * 3], xyz[n * 3 + 1]);
-      displaced.needsUpdate = true;
+      uniforms.obstacle.value.set(
+        field.radius,
+        field.span,
+        field.skew,
+        field.wind,
+      );
+      uniforms.center.value.set(field.centerX, field.centerY);
+      uniforms.pointSize.value = 1.6 * density;
     },
   };
 }
@@ -253,7 +229,8 @@ export type Settings = Choice & {
   speed: number;
   paused: boolean;
   angle: number;
-  onUnavailable: () => void;
+  automatic: boolean;
+  onUnavailable: (reason: Fallback) => void;
   mode?: Activity;
   step?: Step;
 };
@@ -278,8 +255,33 @@ export default function Tunnel(settings: Settings) {
         geo.dispose();
         return;
       }
-      const renderer = acquireRenderer(!compact);
+      const acquired = acquireRenderer(!compact, state.current.automatic);
+      if (!acquired) {
+        geo.dispose();
+        state.current.onUnavailable(
+          state.current.automatic ? "software" : "unavailable",
+        );
+        return;
+      }
+      const renderer = acquired;
+      dispose = () => {
+        geo.dispose();
+        releaseRenderer(renderer);
+      };
       const canvas = renderer.domElement;
+      canvas.addEventListener(
+        "webglcontextlost",
+        (event) => {
+          event.preventDefault();
+          state.current.onUnavailable("lost");
+        },
+        { signal: abort.signal },
+      );
+      canvas.addEventListener(
+        "shadererror",
+        () => state.current.onUnavailable("unavailable"),
+        { signal: abort.signal },
+      );
       canvas.style.cssText = "width:100%;height:100%";
       // Reduced motion and Pause can display several stations simultaneously.
       const snapshot = document.createElement("canvas");
@@ -300,15 +302,8 @@ export default function Tunnel(settings: Settings) {
         roughness: 0.52,
         metalness: 0.09,
       });
-      const { texture: face, paint } = faceTexture(compact ? 1 : 2);
-      const body = new T.Mesh(
-        geo,
-        new T.MeshStandardMaterial({
-          map: face,
-          roughness: gold.roughness,
-          metalness: gold.metalness,
-        }),
-      );
+      const { material, paint, moveFeet } = bodyShader(gold);
+      const body = new T.Mesh(geo, material);
       cat.add(body);
       const shadow = mode
         ? new T.Mesh(
@@ -322,7 +317,7 @@ export default function Tunnel(settings: Settings) {
           )
         : null;
       if (shadow) scene.add(shadow);
-      const act = mode ? activity(cat, gold, mode, geo) : null;
+      const act = mode ? activity(cat, gold, mode, moveFeet) : null;
       const arms = mode
         ? []
         : [-1, 1].map((s) => {
@@ -355,7 +350,7 @@ export default function Tunnel(settings: Settings) {
         light.position.set(x, y, z);
         scene.add(light);
       }
-      let frame = 0,
+      let frame: FrameRequestCallback | undefined,
         clock = 0,
         last = 0,
         rotation = 0;
@@ -363,13 +358,11 @@ export default function Tunnel(settings: Settings) {
       let previous = "";
       let active = false;
       function schedule() {
-        if (active && !frame) frame = requestAnimationFrame(render);
+        if (active && !frame) frame = requestFrame(render, "draw");
       }
       invalidate.current = schedule;
       let drawn = false;
-      let quality = 1,
-        samples = 0,
-        frameTime = 0;
+      const budget = frameBudget();
 
       function resize() {
         const w = target.clientWidth,
@@ -390,7 +383,7 @@ export default function Tunnel(settings: Settings) {
         );
         width = w;
         height = h;
-        density = ratio * quality;
+        density = ratio * budget.scale;
         previous = "";
         schedule();
       }
@@ -415,7 +408,7 @@ export default function Tunnel(settings: Settings) {
         : region.querySelector<HTMLElement>(".rotate")!;
       const stop = mode ? surface : region;
       const restFeet = stride("Walk", 0);
-      const heroFeet = mode ? null : feet(geo);
+
       const ray = new T.Raycaster();
       let reactionStart = mode === "Typing" ? 2.04 : mode ? 0.72 : 0.48;
       let reaction: "welcome" | "hover" | "tap" = "welcome";
@@ -489,7 +482,7 @@ export default function Tunnel(settings: Settings) {
       for (const name of ["click", "focusin", "pointerover"])
         region.addEventListener(name, react, events);
       function render(now: number) {
-        frame = 0;
+        frame = undefined;
         const { speed, paused, angle, step } = state.current;
         const still = media.matches || paused;
         const day = document.documentElement.dataset.theme === "light";
@@ -509,22 +502,15 @@ export default function Tunnel(settings: Settings) {
           previous = "";
           schedule();
         }
-        const dt = still
-          ? 0
-          : Math.max(0, Math.min(0.05, (now - last) * 0.001));
+        const interval = now - last;
+        const dt = still ? 0 : Math.max(0, Math.min(0.05, interval * 0.001));
         last = now;
-
-        // Sample sustained frame time, excluding startup and tab switches.
-        // Lower pixel cost once on slower devices, without resizing every frame.
-        if (!still && drawn && quality === 1 && dt > 0) {
-          samples++;
-          frameTime += dt;
-          if (samples === 10) {
-            if (frameTime > 0.29) {
-              quality = 0.74;
-              resize();
-            }
-            samples = frameTime = 0;
+        if (!still && drawn) {
+          const decision = budget.sample(interval);
+          if (decision === "resize") resize();
+          if (decision === "fallback" && state.current.automatic) {
+            state.current.onUnavailable("slow");
+            return;
           }
         }
         if (!still) elapsed += dt;
@@ -635,10 +621,10 @@ export default function Tunnel(settings: Settings) {
           cat.rotation.x += look.y * 0.09;
           arms[0].rotation.z -= Math.sin(Math.PI * gesture) ** 2 * 1.23;
         }
-        if (heroFeet) {
+        if (!mode) {
           cat.scale.setScalar(1 + weight * (2.76 / 2.48 - 1));
           const gait = travel?.gait;
-          heroFeet(gait ?? restFeet, weight);
+          moveFeet(gait ?? restFeet, weight);
           if (gait) {
             cat.rotation.y = T.MathUtils.lerp(
               cat.rotation.y,
@@ -668,7 +654,6 @@ export default function Tunnel(settings: Settings) {
           flow.lines.visible = flow.particles.visible = weight < 1;
         }
         if (flow && weight < 1) {
-          const { dots, points, particleMat } = flow;
           const field = airField(
             cat.rotation.z,
             cat.position.x,
@@ -676,18 +661,7 @@ export default function Tunnel(settings: Settings) {
             wind,
             clock,
           );
-          flow.update(field, clock, day, 1 - weight);
-          particleMat.color.set(day ? 0x175986 : 0x93dfff);
-          particleMat.opacity = 0.46 * (1 - weight);
-          const att = dots.getAttribute("position");
-          for (let i = 0; i < att.count; i++) {
-            const x =
-              ((points[i * 3] + 3.2 + clock * (0.6 + (i % 6) / 9)) % 6.4) - 3.2;
-            const level = points[i * 3 + 1];
-            const px = field.tracer(x, level);
-            att.setXY(i, px, field(px, level));
-          }
-          att.needsUpdate = true;
+          flow.update(field, clock, day, 1 - weight, density);
         }
         if (!width || !height) return;
         if (
@@ -697,7 +671,13 @@ export default function Tunnel(settings: Settings) {
           renderer.setDrawingBufferSize(width, height, density);
         if (!still && canvas.parentElement !== target)
           target.replaceChildren(canvas);
-        renderer.render(scene, camera);
+        try {
+          renderer.render(scene, camera);
+        } catch (error) {
+          console.warn("Using animated SVG cat", error);
+          state.current.onUnavailable("unavailable");
+          return;
+        }
         if (still) {
           snapshot.width = canvas.width;
           snapshot.height = canvas.height;
@@ -716,10 +696,17 @@ export default function Tunnel(settings: Settings) {
       theme.observe(document.documentElement, {
         attributeFilter: ["data-theme"],
       });
+      // Start compilation while the incoming station is still outside the viewport.
+      if (renderer.extensions.has("KHR_parallel_shader_compile")) {
+        renderer.compileAsync(scene, camera).catch(() => {
+          if (!abort.signal.aborted) state.current.onUnavailable("unavailable");
+        });
+      }
       const release = watchCat(target, stop, (visible) => {
         active = visible;
-        cancelAnimationFrame(frame);
-        frame = 0;
+        budget.reset();
+        cancelFrame(frame);
+        frame = undefined;
         previous = "";
         last = performance.now();
         schedule();
@@ -737,7 +724,6 @@ export default function Tunnel(settings: Settings) {
         });
         flow?.dots.dispose();
         flow?.particleMat.dispose();
-        face.dispose();
 
         if (canvas.parentElement === target) canvas.remove();
         snapshot.remove();
@@ -752,7 +738,7 @@ export default function Tunnel(settings: Settings) {
         start().catch((e) => {
           if (!abort.signal.aborted) {
             console.warn("Using animated SVG cat", e);
-            state.current.onUnavailable();
+            state.current.onUnavailable("unavailable");
           }
         });
       },
@@ -764,6 +750,6 @@ export default function Tunnel(settings: Settings) {
       abort.abort();
       dispose();
     };
-  }, [mode]);
+  }, [mode, settings.automatic]);
   return <div className="webgl" ref={el} aria-hidden="true" />;
 }

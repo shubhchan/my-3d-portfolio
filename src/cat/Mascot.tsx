@@ -1,3 +1,5 @@
+import { frameBudget } from "./graphics";
+import { requestFrame, cancelFrame } from "./frames";
 import {
   blendPose,
   createPerformance,
@@ -381,7 +383,7 @@ export default function Mascot({
     const trackX = gazeAxis(),
       trackY = gazeAxis();
     let attention = 0;
-    let frame = 0,
+    let frame: FrameRequestCallback | undefined,
       last = 0,
       hover = false,
       x = 0,
@@ -414,7 +416,9 @@ export default function Mascot({
       }
       hover = true;
     }
+    const budget = frameBudget();
     function animate(now: number) {
+      if (hero) budget.sample(now - last);
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
 
@@ -511,6 +515,7 @@ export default function Mascot({
           -pose.y / 415,
           state.wind,
           state.flowTime,
+          budget.scale,
         );
       draw.current?.(
         {
@@ -522,7 +527,7 @@ export default function Mascot({
         gift,
         layer?.amount,
       );
-      frame = requestAnimationFrame(animate);
+      frame = requestFrame(animate, "draw");
     }
     surface.addEventListener("pointermove", follow, options);
     surface.addEventListener("click", follow, options);
@@ -531,10 +536,11 @@ export default function Mascot({
     window.addEventListener("blur", clear, options);
     window.addEventListener("scroll", clear, options);
     const release = watchCat(svg, stop, (visible) => {
-      cancelAnimationFrame(frame);
+      cancelFrame(frame);
       if (visible) {
+        budget.reset();
         last = performance.now();
-        frame = requestAnimationFrame(animate);
+        frame = requestFrame(animate, "draw");
       }
     });
     return () => {

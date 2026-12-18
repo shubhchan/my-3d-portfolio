@@ -22,3 +22,18 @@ I consulted the CloudAI-X [animation](https://github.com/CloudAI-X/threejs-skill
 The mesh baker places foot vertices first. Each walking update sends 1,143 of 12,178 vertices for the full mesh or 367 of 3,558 for the compact mesh, for both positions and normals. The initial upload still includes the whole mesh. Run `node scripts/check-motion.mjs` to verify packing.
 
 The final standalone Chromium run averaged 57, 50, 59 and 53 fps in 3D across hero, down, Contact and up. The downward pass recorded two long tasks, with a worst frame of 67 ms. 2D averaged 60, 60, 60 and 59 fps. In a separate run that overlapped the build, 3D scrolling down averaged 30 fps and peaked at 133 ms per frame. These samples describe local variability and do not isolate individual changes.
+
+## Adaptive graphics on v2
+
+The earlier partial body uploads have been replaced with shader displacement. The portrait now receives numeric expression uniforms and the wind field uses static vertex buffers. Arm geometry remains dynamic. Auto avoids loading the 3D bundle when WebGL is disabled or the context probe reports software rendering.
+
+The last 1006 × 519 Chromium run used software WebGL for the manual 3D test. Auto selected the illustrated path on this machine. Average fps, longest frame and main-thread tasks over 50 ms follow.
+
+| Phase | 2D fps | 3D fps | Worst 2D / 3D frame in ms | Long tasks 2D / 3D |
+| --- | ---: | ---: | ---: | ---: |
+| Hero | 60 | 41 | 17 / 50 | 0 / 0 |
+| Down | 60 | 44 | 33 / 67 | 0 / 2 |
+| Contact | 60 | 59 | 17 / 33 | 0 / 0 |
+| Up | 60 | 51 | 17 / 50 | 0 / 0 |
+
+The browser still reported ReadPixels driver warnings with forced 3D. These results do not establish a 3D speedup on hardware. The scheduler and budgets were tested at simulated 60, 120 and 144 Hz. Measuring actual 120 fps requires a high-refresh display and accelerated browser. The browser returned no WebGPU adapter. The implementation uses WebGL 2 and the SVG/Canvas2D fallback.

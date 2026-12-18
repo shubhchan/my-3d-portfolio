@@ -1,3 +1,9 @@
+import {
+  prepareAuto,
+  preference,
+  type Preference,
+  type Fallback,
+} from "./cat/graphics";
 import { extras, styles, type Extra, type Style } from "./cat/performance";
 import { SlidersHorizontal } from "lucide-react";
 import { flushSync } from "react-dom";
@@ -9,7 +15,7 @@ import type { Activity } from "./cat/actions";
 
 import { useEffect } from "react";
 import { Sun, Moon, Pause, Play, Rotate3d, Wind } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ComponentType } from "react";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -18,7 +24,35 @@ import {
   AudioLines,
   VolumeX,
 } from "lucide-react";
-const Tunnel = lazy(() => import("./components/Tunnel"));
+type TunnelProps = import("./components/Tunnel").Settings;
+// A missing graphics module should leave navigation and the SVG rig usable.
+function FallbackCat({ onUnavailable, automatic }: TunnelProps) {
+  useEffect(
+    () => onUnavailable(automatic ? "software" : "unavailable"),
+    [onUnavailable, automatic],
+  );
+  return null;
+}
+async function loadTunnel() {
+  try {
+    return await import("./components/Tunnel");
+  } catch {
+    return { default: FallbackCat };
+  }
+}
+const HardwareTunnel = lazy<ComponentType<TunnelProps>>(async () => {
+  try {
+    if (prepareAuto()) return await loadTunnel();
+  } catch {
+    /* WebGL may be blocked by the browser. */
+  }
+  return { default: FallbackCat };
+});
+const ManualTunnel = lazy<ComponentType<TunnelProps>>(loadTunnel);
+function Tunnel(props: TunnelProps) {
+  const View = props.automatic ? HardwareTunnel : ManualTunnel;
+  return <View {...props} />;
+}
 const groups = {
   Featured: profile.projects.filter((p) => p.featured),
   Professional: profile.projects.filter((p) => p.company),
@@ -165,13 +199,15 @@ const previewStation =
         : "Typing";
 function Drawing({
   flat,
+  automatic,
   onUnavailable,
   motion,
   paused,
   speed,
 }: {
   flat: boolean;
-  onUnavailable: () => void;
+  automatic: boolean;
+  onUnavailable: (reason: Fallback) => void;
   motion: Activity;
   paused: boolean;
   speed: number;
@@ -209,6 +245,7 @@ function Drawing({
         {!flat && (
           <Suspense>
             <Tunnel
+              automatic={automatic}
               onUnavailable={onUnavailable}
               extra={extra}
               expression={expression}
@@ -329,27 +366,31 @@ function Portfolio() {
     );
     return () => cancelAnimationFrame(id);
   }, []);
-  const [unavailable, setUnavailable] = useState(false);
-  const [preferFlat, setFlat] = useState(() => {
-    try {
-      return localStorage.getItem("cat-mode") === "2d";
-    } catch {
-      return false;
-    }
-  });
-  const flat = preferFlat || unavailable;
-  const onUnavailable = () => setUnavailable(true);
+  const [fallback, setFallback] = useState<Fallback>();
+  const [mode, setMode] = useState<Preference>(preference);
+  const automatic = mode === "auto";
+  const flat = mode === "2d" || !!fallback;
+  const onUnavailable = (reason: Fallback) => setFallback(reason);
   const [paused, pause] = useState(false);
   useCatJourney(paused);
-  function switchCat(nextFlat: boolean) {
-    if (nextFlat === flat) return;
+  function switchCat(next: Preference) {
+    if (next === mode && !fallback) return;
+    const changeMode = () => {
+      setFallback(undefined);
+      setMode(next);
+      try {
+        localStorage.setItem("cat-mode", next);
+      } catch {
+        /* Storage is optional. */
+      }
+    };
     if (
       !paused &&
       document.startViewTransition &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      document.startViewTransition(() => flushSync(() => setFlat(nextFlat)));
-    } else setFlat(nextFlat);
+      document.startViewTransition(() => flushSync(changeMode));
+    } else changeMode();
   }
   const [angle, turn] = useState(0);
   const cd = 0.4208; // Fixed drag coefficient for the wind tunnel.
@@ -508,6 +549,7 @@ function Portfolio() {
               <div className="tunnel">
                 <Suspense>
                   <Tunnel
+                    automatic={automatic}
                     onUnavailable={onUnavailable}
                     expression={heroFace}
                     angle={angle}
@@ -564,36 +606,31 @@ function Portfolio() {
             />
             <figcaption>
               <div className="cat-mode" role="group" aria-label="Cat style">
-                {["2D", "3D"].map((style) => (
+                {(["auto", "2d", "3d"] as const).map((choice) => (
                   <button
                     type="button"
-                    key={style}
-                    aria-pressed={flat === (style === "2D")}
-                    disabled={unavailable && style === "3D"}
-                    onClick={() => {
-                      switchCat(style === "2D");
-                      try {
-                        localStorage.setItem("cat-mode", style.toLowerCase());
-                      } catch {
-                        /* Storage is optional. */
-                      }
-                    }}
+                    key={choice}
+                    aria-pressed={
+                      choice === (fallback && !automatic ? "2d" : mode)
+                    }
+                    onClick={() => switchCat(choice)}
                   >
-                    {style}
+                    {choice === "auto" ? "Auto" : choice.toUpperCase()}
                   </button>
                 ))}
               </div>
-              {flat ? (
-                unavailable ? (
+              <span className="render-status" role="status">
+                {fallback === "lost" ? (
+                  "2D · Retry 3D"
+                ) : fallback === "unavailable" ? (
                   "WebGL unavailable"
                 ) : (
-                  "Drag to rotate"
-                )
-              ) : (
-                <>
-                  <Rotate3d size={17} /> Drag to rotate
-                </>
-              )}
+                  <>
+                    {!flat && <Rotate3d size={15} />}
+                    {automatic && (flat ? "2D · " : "3D · ")}Drag to rotate
+                  </>
+                )}
+              </span>
             </figcaption>
           </figure>
         </main>
@@ -602,6 +639,7 @@ function Portfolio() {
       <section id="projects">
         <Drawing
           flat={flat}
+          automatic={automatic}
           onUnavailable={onUnavailable}
           speed={speed}
           motion="Typing"
@@ -615,6 +653,7 @@ function Portfolio() {
       <section id="about">
         <Drawing
           flat={flat}
+          automatic={automatic}
           onUnavailable={onUnavailable}
           speed={speed}
           motion="Reading"
@@ -684,6 +723,7 @@ function Portfolio() {
         <section>
           <Drawing
             flat={flat}
+            automatic={automatic}
             onUnavailable={onUnavailable}
             speed={speed}
             motion="Delivery"

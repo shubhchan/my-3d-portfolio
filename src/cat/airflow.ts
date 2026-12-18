@@ -44,7 +44,17 @@ export function airField(
     const d = x - nose;
     return x - 0.73 * d * Math.exp(-6 * d * d - 4 * h * h);
   }
-  return Object.assign(sample, { nose, pressure, tracer });
+  return Object.assign(sample, {
+    nose,
+    pressure,
+    tracer,
+    radius,
+    span,
+    skew,
+    wind,
+    centerX,
+    centerY,
+  });
 }
 
 export function flightTilt(wind: number, scroll: number, clock: number) {
@@ -53,7 +63,8 @@ export function flightTilt(wind: number, scroll: number, clock: number) {
 
 export function paintAir(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d")!;
-  let unit = 1;
+  let unit = 1,
+    quality = 1;
   const resize = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect;
     const ratio = Math.min(devicePixelRatio, 1.5);
@@ -89,14 +100,23 @@ export function paintAir(canvas: HTMLCanvasElement) {
     pressure.addColorStop(0.56, day ? "#bb4808" : "#ffdc85");
     pressure.addColorStop(1, color);
     const limit = Math.min(6, w / (2 * unit));
+    // Thin out paired streamlines on slower CPUs, keeping their seeds and
+    // positions stable. The character itself always updates at display cadence.
+    const segments = 2 * Math.round(48 * quality);
     for (let i = 0; i < 52; i++) {
+      const pair = Math.floor(i / 2);
+      if (
+        pair &&
+        Math.floor(pair * quality) === Math.floor((pair - 1) * quality)
+      )
+        continue;
       const level = (i % 2 ? 1 : -1) * (0.032 + Math.floor(i / 2) * 0.049);
       const seed = (i * 0.618034) % 1;
       const hit = Math.exp(-level * level * 6) * flow.pressure;
       ctx.strokeStyle = Math.abs(level) < 0.33 ? pressure : color;
       ctx.beginPath();
-      for (let j = 0; j <= 96; j++) {
-        const x = limit * (j / 48 - 1);
+      for (let j = 0; j <= segments; j++) {
+        const x = limit * ((2 * j) / segments - 1);
         ctx.lineTo(x, flow(x, level));
       }
 
@@ -124,7 +144,15 @@ export function paintAir(canvas: HTMLCanvasElement) {
     }
   }
   return {
-    render(angle: number, x: number, y: number, speed: number, clock: number) {
+    render(
+      angle: number,
+      x: number,
+      y: number,
+      speed: number,
+      clock: number,
+      scale = quality,
+    ) {
+      quality = scale;
       tilt = angle;
       cx = x;
       cy = y;

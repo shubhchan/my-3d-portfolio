@@ -1,3 +1,4 @@
+import { requestFrame, cancelFrame } from "./frames";
 import { paceScrolling } from "./scrollPace";
 import { journeys, journeyPose } from "./stride";
 import { useLayoutEffect } from "react";
@@ -30,7 +31,7 @@ export function useCatJourney(paused: boolean) {
         length: 0,
       }),
     );
-    let frame = 0,
+    let frame: FrameRequestCallback | undefined,
       progress = 0,
       backward = 0,
       last = 0;
@@ -49,7 +50,7 @@ export function useCatJourney(paused: boolean) {
       }
     }
     function update(now: number) {
-      frame = 0;
+      frame = undefined;
       if (paused || reduced.matches) return reset();
       const w = document.documentElement.clientWidth,
         h = innerHeight;
@@ -107,7 +108,10 @@ export function useCatJourney(paused: boolean) {
       if (Math.abs(target - progress) < 0.001) progress = target;
       else schedule();
       // Blend over route distance so stopping mid-step freezes both feet.
-      backward = Math.max(0, Math.min(1, backward + (previous - progress) / 0.12));
+      backward = Math.max(
+        0,
+        Math.min(1, backward + (previous - progress) / 0.12),
+      );
       last = now;
       i = Math.floor(progress);
       const a = points[i],
@@ -207,7 +211,7 @@ export function useCatJourney(paused: boolean) {
       });
     }
     function schedule() {
-      if (!frame) frame = requestAnimationFrame(update);
+      if (!frame) frame = requestFrame(update, "route");
     }
     function measure() {
       for (const route of routes) {
@@ -227,7 +231,7 @@ export function useCatJourney(paused: boolean) {
     measure();
     return () => {
       release?.();
-      cancelAnimationFrame(frame);
+      cancelFrame(frame);
       resize.disconnect();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);

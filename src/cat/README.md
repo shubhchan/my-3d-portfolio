@@ -38,7 +38,7 @@ The WebGL renderer in `../components/Tunnel.tsx` uses the mesh baked by `node sc
 
 ## Footwork
 
-The timing and stride curves live in `stride.ts`. Walk takes 5.8 seconds for a round trip, Skip takes 3 seconds, and Dance repeats the one-second rhythm of `party-19049214.gif`. The mesh blends foot movement below the hips in `actions.ts`. The SVG Walk and Skip clips convert the same curves to screen coordinates using leftLift and rightLift for the swing foot. The first control under each portfolio cat restores its original prop and task.
+The timing and stride curves live in `stride.ts`. Walk takes 5.8 seconds for a round trip, Skip takes 3 seconds, and Dance repeats the one-second rhythm of `party-19049214.gif`. The mesh blends foot movement below the hips in `bodyShader.ts`. The SVG Walk and Skip clips convert the same curves to screen coordinates using leftLift and rightLift for the swing foot. The first control under each portfolio cat restores its original prop and task.
 
 ## Facial motion and reference archive
 
@@ -63,7 +63,7 @@ The portfolio uses `animateGlide` and `animateStation` in `rig.ts` to layer gest
 
 ## First transition
 
-All stations share one WebGL renderer. The next scene prepares its geometry within 100 px of the viewport. The live canvas moves between stations at the route midpoint. Paused and reduced-motion stations use a snapshot so several can remain visible. The visibility observer stops frame callbacks when another station owns the cat or the page is hidden. SVG animation updates bound attributes directly. Rebuild the small-screen mesh with `node scripts/flight-cat.mjs --compact` after changing its shape. The 2D renderer skips airflow at full travel weight. Foot normals use the local deformation gradient to avoid rebuilding normals on the whole mesh. If ten active frames take over 290 ms, that canvas lowers its pixel ratio to 74% of its initial value for the rest of the mount.
+All stations share one WebGL renderer. The next scene prepares its geometry within 100 px of the viewport. The live canvas moves between stations at the route midpoint. Paused and reduced-motion stations use a snapshot so several can remain visible. The visibility observer stops frame callbacks when another station owns the cat or the page is hidden. SVG animation updates bound attributes directly. Rebuild the small-screen mesh with `node scripts/flight-cat.mjs --compact` after changing its shape. The 2D renderer skips airflow at full travel weight. Foot normals use the local deformation gradient to avoid rebuilding normals on the whole mesh. The quality controller changes the drawing resolution in response to sustained frame times.
 
 ### Walking and eye direction
 
@@ -80,3 +80,13 @@ Open `/?studio` for the illustrated preview. The library has 13 clips. Space tog
 Play on site passes the selected clip and expression in the URL. Playback uses the site's speed, interaction and wind settings. The wind tunnel hosts Glide, About hosts Reading, Contact hosts Delivery and Projects previews the remaining clips. Manual slider values stay in the editor. Each station can select the five extra gestures and facial styles independently.
 
 The reading cycle lasts 4.6 seconds. The gaze crosses two lines with a shorter return sweep and drops to the second line. A hand shifts as the book tilts near the end. Pointer input briefly takes priority. The same curve drives the 2D illustration and the 3D book, wrists and gaze. Named expression styles are explicit selections. Auto preserves the ordinary station reactions.
+
+## Adaptive rendering
+
+Auto is the default for new visitors. An explicit 2D or 3D selection persists in local storage. In Auto, the browser checks WebGL 2 before loading Three.js. A blocked context, major performance caveat or recognized software renderer goes directly to the illustrated version. The selected 3D option allows software rendering and still falls back to SVG for initialization errors, shader failures or context loss. Press 3D to retry with a new context. Pause and reduced motion apply across renderers.
+
+`frames.ts` batches scroll input, journey sampling and drawing in that order. The browser supplies the display clock. The frame counters in Motion Studio still describe the 60 fps editing timeline. Playback has no fixed 60 fps cap. `graphics.ts` measures active intervals in windows of at least 650 ms and ten samples. It uses a 60 Hz budget until repeated fast samples demonstrate high refresh. A slow window reduces resolution through 84%, 70% and 58%. Six healthy windows restore one level. Auto switches to 2D after three additional windows averaging over 42 ms at minimum quality. The 2D version reduces wind samples while keeping the SVG sharp.
+
+`bodyShader.ts` evaluates the eye and mouth contours in portrait coordinates and deforms the feet using two displacement vectors. The arm tubes still use the CPU. In `Tunnel.tsx`, static streamline and tracer buffers receive the projected silhouette and wind parameters through uniforms. The WebGL shader and Canvas2D fallback must use matching airflow equations. Shader compilation starts early when parallel compilation is available.
+
+Run `node scripts/check-motion.mjs` for simulated frame budgets, `node scripts/check-studio.mjs` for pose continuity and `node scripts/check-graphics.cjs` with Playwright and Vite running for fallback, context loss, retry and reduced motion.

@@ -157,3 +157,37 @@ for (const name of ['flight-cat', 'flight-cat-lite']) {
   assert.ok(feet > 0 && feet < count * .15, name + ' unexpected foot vertex count')
 }
 console.log('Packed walking meshes passed')
+
+const {frameBudget,isSoftware}=await load("graphics")
+assert.equal(isSoftware({getExtension:()=>null,getParameter:()=>"ANGLE (Google SwiftShader)"}),true)
+assert.equal(isSoftware({getExtension:()=>null,getParameter:()=>"Intel Iris Xe"}),false)
+for(const fps of [60,120,144]){
+ const budget=frameBudget()
+ for(let i=0;i<fps*5;i++)budget.sample(1000/fps)
+ assert.equal(budget.scale,1)
+ budget.sample(150)
+ for(let i=0;i<fps*2;i++)budget.sample(1000/fps)
+ assert.equal(budget.scale,1,"isolated stall dropped resolution")
+ for(let i=0;i<60;i++)budget.sample(fps===60?28:16.67)
+ assert.ok(budget.scale<1)
+ for(let i=0;i<fps*16;i++)budget.sample(1000/fps)
+ assert.equal(budget.scale,1,"quality did not recover")
+}
+const slow=frameBudget()
+let fallback=false
+for(let i=0;i<120;i++)if(slow.sample(55)==="fallback")fallback=true
+assert.ok(fallback)
+console.log("Graphics quality, high refresh and software fallback passed")
+
+const {cancelFrame,requestFrame}=await load("frames")
+const ticks=[],order=[]
+globalThis.requestAnimationFrame=fn=>ticks.push(fn)
+requestFrame(()=>order.push("draw"))
+const offscreen=requestFrame(()=>order.push("hidden"))
+requestFrame(()=>{order.push("route");cancelFrame(offscreen)},"route")
+requestFrame(()=>order.push("input"),"input")
+assert.equal(ticks.length,1)
+ticks.shift()(8.33)
+assert.deepEqual(order,["input","route","draw"])
+assert.equal(ticks.length,0)
+console.log("Ordered animation frames passed")

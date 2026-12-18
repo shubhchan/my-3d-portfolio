@@ -1,18 +1,19 @@
+import { requestFrame, cancelFrame } from "./frames";
 // Bound the outstanding distance as well as speed. A long flick shouldn't keep
 // moving the page after the user stops, reverses direction or selects a link.
 export function paceScrolling(reduced: MediaQueryList, speed: () => number) {
-  let frame = 0,
+  let frame: FrameRequestCallback | undefined,
     last = 0,
     goal = 0,
     position = 0,
     touch: Touch | undefined;
   function cancel() {
-    cancelAnimationFrame(frame);
-    frame = 0;
+    cancelFrame(frame);
+    frame = undefined;
     touch = undefined;
   }
   function advance(now: number) {
-    frame = 0;
+    frame = undefined;
     if (reduced.matches) return;
     const dt = Math.min(0.04, Math.max(0, (now - last) / 1000));
     last = now;
@@ -32,7 +33,7 @@ export function paceScrolling(reduced: MediaQueryList, speed: () => number) {
       (gap < 0 && scrollY <= 0)
     )
       return;
-    frame = requestAnimationFrame(advance);
+    frame = requestFrame(advance, "input");
   }
   function move(dy: number) {
     if (!frame || (goal - scrollY) * dy < 0) position = goal = scrollY;
@@ -40,7 +41,7 @@ export function paceScrolling(reduced: MediaQueryList, speed: () => number) {
     goal = Math.min(scrollY + buffer, Math.max(scrollY - buffer, goal + dy));
     if (!frame) {
       last = performance.now();
-      frame = requestAnimationFrame(advance);
+      frame = requestFrame(advance, "input");
     }
   }
   function wheel(e: WheelEvent) {
