@@ -3,6 +3,10 @@
 * {
   box-sizing: border-box;
 }
+html,
+body {
+  overflow-x: clip;
+}
 html {
   scroll-behavior: smooth;
   color-scheme: dark;
@@ -448,6 +452,7 @@ footer a[href="#hero"] {
     height: min(62vw, 440px);
     min-height: 300px;
     margin: 0 auto;
+    container-type: inline-size;
   }
   .tunnel {
     width: 100%;
@@ -656,6 +661,13 @@ figure:not(:has(.ready, .flat-flight)) .rotate {
   isolation: isolate;
   color: var(--ink);
   overflow: hidden;
+  container-type: inline-size;
+  touch-action: pan-y;
+}
+@container (max-width: 340px) {
+  .drawing .webgl {
+    width: 100%;
+  }
 }
 .drawing .webgl {
   position: absolute;
