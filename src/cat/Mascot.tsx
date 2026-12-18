@@ -3,6 +3,7 @@ import { requestFrame, cancelFrame } from "./frames";
 import {
   blendPose,
   createPerformance,
+  travelFace,
   styleFace,
   type Choice,
 } from "./performance";
@@ -453,6 +454,7 @@ export default function Mascot({
         dt,
       );
       const layer = perform(input, face, dt, travel?.weight ?? 0, false);
+      travelFace(face, travel);
       attention += (Number(hover) - attention) * damping;
       let focus = 0;
       if (hero) {

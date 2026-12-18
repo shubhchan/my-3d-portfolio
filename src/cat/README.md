@@ -96,3 +96,9 @@ Run `node scripts/check-motion.mjs` for simulated frame budgets, `node scripts/c
 Both render modes use the same section ownership signal. A route change transfers ownership before the draw phase of the same frame. Hardware WebGL requests multisampling on all viewport sizes. Forced software 3D uses supersampling when available. Auto selects SVG on software renderers. The face shader projects interpolated object coordinates onto the front surface and fades details at grazing angles.
 
 Rebuild both `flight-cat.bin` and `flight-cat-lite.bin` when the surface changes. The v2 layout stores a 32-bit count of coordinate components followed by float32 positions, normalized signed int16 surface normals and uint16 triangle indices. The normals come from the gradient of the original surface field. Keep the mesh URL version synchronized with any layout changes.
+
+### Scroll choreography
+
+Each trail reserves 68svh on desktop and 48svh on phones, subject to the minimum and maximum heights in index.css. Reduced motion removes the extra space. The phone layout assigns the first 18% of the later journeys to passing the text in the margin.
+
+Both renderers sample the same normalized scroll phase. Edit the gesture in journeyPose in stride.ts and the matching [expression, start, end] cues in performance.ts. Flight to Projects pairs a smile and a surprised hop. Projects to About pairs a yawn with a spin and smile. About to Contact pairs dance steps with Chirp and Hello. Reversing scroll retraces these cues. Winks remain interactive.

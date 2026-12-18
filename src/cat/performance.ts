@@ -44,6 +44,34 @@ export function styleFace(face: Face, style: Style, phase: number, weight = 1) {
   face.pupilRadius = mix(face.pupilRadius, radius, weight);
 }
 
+// Scroll is the clock, so reversing or pausing keeps both renderers in sync.
+const cues: [Phrase, number, number][][] = [
+  [
+    ["Smile", 0.12, 0.4],
+    ["Surprise", 0.4, 0.76],
+  ],
+  [
+    ["Yawn", 0.16, 0.46],
+    ["Smile", 0.59, 0.89],
+  ],
+  [
+    ["Chirp", 0.19, 0.48],
+    ["Hello", 0.5, 0.89],
+  ],
+];
+export function travelFace(
+  face: Face,
+  travel?: { leg: number; t: number; weight: number },
+) {
+  if (!travel) return;
+  const { leg, t, weight } = travel;
+  for (const [style, start, end] of cues[leg]) {
+    if (t <= start || t >= end) continue;
+    const u = (t - start) / (end - start);
+    styleFace(face, style, u, weight * smooth(Math.min(1, u * 6, (1 - u) * 6)));
+  }
+}
+
 export function studioPose(motion: Motion, t: number, style: Style) {
   const p = sample(motion, t, true);
   styleFace(p, style, t);

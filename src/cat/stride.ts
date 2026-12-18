@@ -141,6 +141,13 @@ export function journeyPose(leg: number, t: number, backward = 0) {
       foot.z *= 1 - 0.25 * backward;
     }
   }
+  if (leg === 0) {
+    const hop = Math.sin(Math.PI * ease((t - 0.34) / 0.32)) ** 2;
+    gait.y += 0.16 * hop;
+    gait.spread = hop;
+    gait.left.y += 0.08 * hop;
+    gait.right.y += 0.08 * hop;
+  }
   if (spinning) {
     const rise = Math.sin(Math.PI * ease((t - 0.31) / 0.38)) ** 2;
     gait.x = 0;
@@ -154,7 +161,7 @@ export function journeyPose(leg: number, t: number, backward = 0) {
     gait.x *= 1.5;
   }
   const spin = spinning ? 2 * Math.PI * ease((t - 0.29) / 0.42) : 0;
-  return { gait, weight, spin };
+  return { gait, weight, spin, leg, t };
 }
 export const journeys = new WeakMap<Element, ReturnType<typeof journeyPose>>();
 export function withJourney(

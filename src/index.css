@@ -1048,19 +1048,21 @@ dd {
 .contacts a {
   gap: 5px;
 }
-/* The trail is positioned at the Projects / About boundary. */
+/* Reserve scroll distance for each performance, even while the trail is hidden. */
 .cat-route {
   display: block;
   position: relative;
   width: 100%;
-  height: 1px;
-  margin-bottom: -1px;
+  height: clamp(320px, 68svh, 780px);
   overflow: visible;
   pointer-events: none;
   fill: none;
   stroke-width: 1.6;
   stroke-linecap: round;
   color: var(--ice);
+}
+@media (max-width: 760px) {
+  .cat-route { height: clamp(260px, 48svh, 510px); }
 }
 .cat-route:not([data-active]) {
   visibility: hidden;

@@ -6,7 +6,7 @@ import {
   type Fallback,
 } from "../cat/graphics";
 import { requestFrame, cancelFrame } from "../cat/frames";
-import { createPerformance, type Choice } from "../cat/performance";
+import { travelFace, createPerformance, type Choice } from "../cat/performance";
 import { clips, reading } from "../cat/rig";
 import { watchCat } from "../cat/visibility";
 import { armSwing, gestureAim, flightYaw } from "../cat/interaction";
@@ -568,6 +568,7 @@ export default function Tunnel(settings: Settings) {
               dt,
             );
         const layer = perform(state.current, face, dt, weight, media.matches);
+        travelFace(face, travel);
         const station = mode
           ? withJourney(stridePlayer(step, elapsed, dt, media.matches), travel)
           : null;
@@ -663,7 +664,7 @@ export default function Tunnel(settings: Settings) {
             arms.forEach((arm, i) => {
               arm.rotation.z = T.MathUtils.lerp(
                 arm.rotation.z,
-                (i ? 1 : -1) * 0.14 + 0.32 * gait.swing,
+                (i ? 1 : -1) * (0.14 + 1.53 * gait.spread) + 0.32 * gait.swing,
                 weight,
               );
             });

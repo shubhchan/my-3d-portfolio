@@ -26,6 +26,7 @@ export function useCatJourney(paused: boolean) {
         ink: trail.querySelector<SVGPathElement>(".route-progress")!,
         markers: trail.querySelectorAll("circle"),
         section: stops[index + 1].closest("section")!,
+        height: 0,
         inset: 0,
         bottom: 0,
         geometry: "",
@@ -92,18 +93,34 @@ export function useCatJourney(paused: boolean) {
       while (i < points.length - 1 && points[i + 1].y <= landing(i + 1)) i++;
       const distance = points[i].leave - points[i].y;
       const until = points[i + 1] ? points[i + 1].y - landing(i + 1) : 0;
-      // Give each walking step about 400 ms, keeping the quicker dance beat.
+      // Pace the open part of each path independently of long text on phones.
       speed = Math.min(1050, Math.max(640, h * 1.12));
       if (until > 0 && distance > -60)
         speed = Math.min(
           speed,
           Math.max(
             i < 2 ? 165 : 260,
-            (until + Math.max(0, distance)) / [1.65, 2, 1.09][i],
+            (until + Math.max(0, distance)) / [2.8, 3.2, 2.6][i],
           ),
         );
-      const target =
-        i + (until > 0 && distance > 0 ? distance / (distance + until) : 0);
+      const moving = until > 0 && distance > 0;
+      // On phones the project list and biography precede the open stage.
+      // Reserve most of the performance for the space after that text.
+      const run = distance + until;
+      const approach =
+        phone && i > 0 && moving
+          ? Math.max(0, run - routes[i].height - h * 0.26)
+          : 0;
+      if (approach && distance >= approach)
+        speed = Math.min(speed, (run - approach) / 2.3);
+      const target = !moving
+        ? i
+        : approach > 0
+          ? i +
+            (distance < approach
+              ? (0.18 * distance) / approach
+              : 0.18 + (0.82 * (distance - approach)) / (run - approach))
+          : i + distance / run;
       // A short exponential filter softens wheel ticks without detaching the cat from scroll.
       const dt = Math.min(0.06, (now - last) / 1000);
       const previous = progress;
@@ -128,7 +145,16 @@ export function useCatJourney(paused: boolean) {
       const controls = stops.map((stop, j) =>
         j === 0 ? 0 : stop.parentElement!.offsetHeight - points[j].size,
       );
-      const k = smooth(t);
+      let k = 0.6 * t + 0.4 * smooth(t);
+      if (traveling && phone && i > 0) {
+        const start = a.y - seams[i] + 0.37 * a.size;
+        const span = b.y - a.y + 0.37 * (b.size - a.size);
+        const split = Math.max(0, -start / span);
+        k =
+          t < 0.18
+            ? (split * t) / 0.18
+            : split + ((1 - split) * (t - 0.18)) / 0.82;
+      }
       routes.forEach((route, j) => {
         route.trail.toggleAttribute("data-active", traveling && i === j);
         const start = points[j],
@@ -143,17 +169,17 @@ export function useCatJourney(paused: boolean) {
         const ey =
           phone || j === 2
             ? end.y - seams[j] + 0.37 * end.size
-            : route.inset + 0.87 * end.size;
+            : route.height + route.inset + 0.87 * end.size;
         const right = w * 0.948;
         let d = `M${sx} ${sy} `;
-        if (phone) {
-          d += `C${right} ${sy} ${right} ${sy + 24} ${right} ${sy + 110} V${ey - 106} Q${right} ${ey} ${ex} ${ey}`;
-        } else if (j === 1) {
-          d += `C${mix(sx, ex, 0.25)} ${sy - start.size * 0.11} ${ex} ${sy - start.size * 0.35} ${ex} ${ey}`;
-        } else if (j === 2) {
-          d += `C${mix(sx, ex, 0.3)} ${sy - 20} ${mix(sx, ex, 0.22)} 0 ${mix(sx, ex, 0.5)} 42 S${ex} ${ey * 0.38} ${ex} ${ey}`;
+        if (phone && j > 0) {
+          const bend = route.height * 0.3;
+          d += `C${right} ${sy} ${right} ${sy + 24} ${right} ${sy + 110} V-72`;
+          d += `C${right} 0 ${ex} ${bend} ${ex} ${ey}`;
         } else {
-          d += `C${mix(sx, ex, 0.35)} ${sy} ${ex} ${sy + 130} ${ex} ${ey}`;
+          const mid = route.height * 0.52;
+          const offset = phone ? w * 0.32 : 0;
+          d += `C${sx + offset} ${mid} ${ex + offset} ${mid} ${ex} ${ey}`;
         }
         if (route.geometry !== d) {
           route.geometry = d;
@@ -172,11 +198,9 @@ export function useCatJourney(paused: boolean) {
       const arc = 4 * k * (1 - k);
       // On long stretches park a small companion in the margin, clear of text.
       const edge =
-        traveling && i > 0 && phone
-          ? smooth(Math.min(distance, b.y - landing(i + 1)) / (h * 0.42))
-          : phone && i === 0
-            ? arc ** 2
-            : 0;
+        traveling && phone && i > 0
+          ? smooth(t / 0.14) * (1 - smooth((t - 0.22) / 0.22))
+          : 0;
       const size = mix(
         mix(a.size, b?.size ?? a.size, k) * (1 - 0.28 * arc),
         i === 1 ? Math.min(78, w * 0.16) : Math.min(132, w * 0.24),
@@ -221,6 +245,7 @@ export function useCatJourney(paused: boolean) {
     function measure() {
       for (const route of routes) {
         const style = getComputedStyle(route.section);
+        route.height = route.trail.getBoundingClientRect().height;
         route.inset = route.section.clientTop + parseFloat(style.paddingTop);
         route.bottom = parseFloat(style.paddingBottom);
       }
@@ -232,7 +257,7 @@ export function useCatJourney(paused: boolean) {
       .forEach((el) => resize.observe(el));
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
-    reduced.addEventListener("change", schedule);
+    reduced.addEventListener("change", measure);
     measure();
     return () => {
       release?.();
@@ -240,7 +265,7 @@ export function useCatJourney(paused: boolean) {
       resize.disconnect();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
-      reduced.removeEventListener("change", schedule);
+      reduced.removeEventListener("change", measure);
       reset();
     };
   }, [paused]);

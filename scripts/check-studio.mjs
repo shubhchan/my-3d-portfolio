@@ -9,8 +9,14 @@ const vite = await createServer({
 });
 try {
   const { motions, reading } = await vite.ssrLoadModule("/src/cat/rig.ts");
-  const { styles, studioPose, transitionPose, createPerformance, extras } =
-    await vite.ssrLoadModule("/src/cat/performance.ts");
+  const {
+    travelFace,
+    styles,
+    studioPose,
+    transitionPose,
+    createPerformance,
+    extras,
+  } = await vite.ssrLoadModule("/src/cat/performance.ts");
   function same(a, b) {
     for (const k of Object.keys(a)) {
       if (typeof a[k] === "number")
@@ -21,6 +27,21 @@ try {
       else if (Array.isArray(a[k])) same(a[k], b[k]);
       else assert.equal(a[k], b[k]);
     }
+  }
+  const { journeyPose } = await vite.ssrLoadModule("/src/cat/stride.ts");
+  for (const leg of [0, 1, 2]) {
+    const neutral = studioPose("Reading", 0, "Neutral");
+    let peak = 0;
+    for (let i = 0; i <= 100; i++) {
+      const face = { ...neutral },
+        reverse = { ...neutral };
+      travelFace(face, journeyPose(leg, i / 100));
+      travelFace(reverse, journeyPose(leg, i / 100, 1));
+      same(face, reverse);
+      if (i === 0 || i === 100) same(face, neutral);
+      peak = Math.max(peak, face.mouth);
+    }
+    assert.ok(peak > 0.6);
   }
   for (const motion of motions) {
     for (const style of styles)
