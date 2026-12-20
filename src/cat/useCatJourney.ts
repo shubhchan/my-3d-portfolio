@@ -24,13 +24,15 @@ export function useCatJourney(paused: boolean) {
         trail,
         line: trail.querySelector<SVGPathElement>(".route-line")!,
         ink: trail.querySelector<SVGPathElement>(".route-progress")!,
-        markers: trail.querySelectorAll("circle"),
         section: stops[index + 1].closest("section")!,
         height: 0,
         inset: 0,
         bottom: 0,
-        geometry: "",
+        landingY: 0,
+        bridge: 0,
+        offset: -1,
         length: 0,
+        travelLength: 0,
       }),
     );
     let frame: FrameRequestCallback | undefined,
@@ -38,11 +40,15 @@ export function useCatJourney(paused: boolean) {
       backward = 0,
       last = 0;
     let speed = innerHeight;
-    const release = paused ? undefined : paceScrolling(reduced, () => speed);
+    let layoutChanged = true;
+    const release = paused
+      ? undefined
+      : paceScrolling(reduced, () => speed, schedule);
     function reset() {
       last = 0;
       for (const route of routes) {
-        route.trail.removeAttribute("data-active");
+        route.trail.setAttribute("data-paused", "");
+        route.offset = -1;
         route.ink.style.strokeDashoffset = "1";
       }
       for (const stop of stops) {
@@ -59,7 +65,7 @@ export function useCatJourney(paused: boolean) {
       if (paused || reduced.matches) return reset();
       const w = document.documentElement.clientWidth,
         h = innerHeight;
-      const phone = w <= 760;
+      const phone = w <= 920;
       const points = stops.map((stop, i) => {
         const r = stop.getBoundingClientRect();
         return {
@@ -125,7 +131,7 @@ export function useCatJourney(paused: boolean) {
       const dt = Math.min(0.06, (now - last) / 1000);
       const previous = progress;
       if (!last || Math.abs(target - progress) > 1) progress = target;
-      else progress += (target - progress) * (1 - Math.exp(-dt * 15));
+      else progress += (target - progress) * (1 - Math.exp(-dt * 10));
       if (Math.abs(target - progress) < 0.001) progress = target;
       else schedule();
       // Blend over route distance so stopping mid-step freezes both feet.
@@ -142,10 +148,7 @@ export function useCatJourney(paused: boolean) {
       const seams = routes.map(
         (route) => route.trail.getBoundingClientRect().top,
       );
-      const controls = stops.map((stop, j) =>
-        j === 0 ? 0 : stop.parentElement!.offsetHeight - points[j].size,
-      );
-      let k = 0.6 * t + 0.4 * smooth(t);
+      let k = 0.35 * t + 0.65 * smooth(t);
       if (traveling && phone && i > 0) {
         const start = a.y - seams[i] + 0.37 * a.size;
         const span = b.y - a.y + 0.37 * (b.size - a.size);
@@ -155,48 +158,73 @@ export function useCatJourney(paused: boolean) {
             ? (split * t) / 0.18
             : split + ((1 - split) * (t - 0.18)) / 0.82;
       }
-      routes.forEach((route, j) => {
-        route.trail.toggleAttribute("data-active", traveling && i === j);
-        const start = points[j],
-          end = points[j + 1];
-        const sx = start.x,
-          ex = end.x;
-        // Sticky stations leave from their section's bottom and land at its top.
-        const sy =
-          phone || j === 0
-            ? start.y - seams[j] + 0.37 * start.size
-            : -routes[j - 1].bottom - controls[j] - 0.13 * start.size;
-        const ey =
-          phone || j === routes.length - 1
-            ? end.y - seams[j] + 0.37 * end.size
-            : route.height + route.inset + 0.87 * end.size;
-        const right = w * 0.948;
-        let d = `M${sx} ${sy} `;
-        if (phone && j > 0) {
-          const bend = route.height * 0.3;
-          d += `C${right} ${sy} ${right} ${sy + 24} ${right} ${sy + 110} V-72`;
-          d += `C${right} 0 ${ex} ${bend} ${ex} ${ey}`;
-        } else {
-          const dy = ey - sy;
-          const c1y = sy + dy * 0.48;
-          const c2y = sy + dy * 0.52;
-          const offset = phone ? w * 0.32 : 0;
-          const lead = phone ? 0 : (ex - sx) * 0.14;
-          d += `C${sx + offset - lead} ${c1y} ${ex + offset + lead} ${c2y} ${ex} ${ey}`;
-        }
-        if (route.geometry !== d) {
-          route.geometry = d;
-          route.line.setAttribute("d", d);
-          route.ink.setAttribute("d", d);
-          route.length = route.line.getTotalLength();
-          route.markers.forEach((dot, n) => {
-            dot.setAttribute("cx", String(n ? ex : sx));
-            dot.setAttribute("cy", String(n ? ey : sy));
-          });
-        }
-        route.ink.style.strokeDashoffset = String(
-          i < j ? 1 : i > j ? 0 : 1 - k,
+      // Only rebuild curves after layout changes. Sample the cat before SVG
+      // writes so getPointAtLength never flushes the current frame's paint edits.
+      if (layoutChanged) {
+        layoutChanged = false;
+        const controls = stops.map((stop, j) =>
+          j === 0 ? 0 : stop.parentElement!.offsetHeight - points[j].size,
         );
+        routes.forEach((route, j) => {
+          const start = points[j],
+            end = points[j + 1];
+          const sx = start.x,
+            ex = end.x;
+          // Sticky stations leave from their section's bottom and land at its top.
+          const sy =
+            phone || j === 0
+              ? start.y - seams[j] + 0.37 * start.size
+              : -routes[j - 1].bottom - controls[j] - 0.13 * start.size;
+          const ey =
+            phone || j === routes.length - 1
+              ? end.y - seams[j] + 0.37 * end.size
+              : route.height + route.inset + 0.87 * end.size;
+          const right = w * 0.948;
+          let d = `M${sx} ${sy} `;
+          if (phone && j > 0) {
+            const bend = route.height * 0.3;
+            d += `C${right} ${sy} ${right} ${sy + 24} ${right} ${sy + 110} V-72`;
+            d += `C${right} 0 ${ex} ${bend} ${ex} ${ey}`;
+          } else {
+            const dy = ey - sy;
+            const c1y = sy + dy * 0.48;
+            const c2y = sy + dy * 0.52;
+            const offset = phone ? w * 0.32 : 0;
+            const lead = phone ? 0 : (ex - sx) * 0.14;
+            d += `C${sx + offset - lead} ${c1y} ${ex + offset + lead} ${c2y} ${ex} ${ey}`;
+          }
+          // Continue down the sticky column until the next curve starts.
+          // The cat already travels this distance with CSS sticky positioning.
+          const exitY = phone || j === routes.length - 1
+            ? ey
+            : seams[j + 1] - seams[j] - route.bottom - controls[j + 1] - 0.13 * end.size;
+          const bridge = Math.max(0, exitY - ey);
+          const path = bridge ? d + " V" + exitY : d;
+          route.landingY = ey;
+          route.bridge = bridge;
+          route.line.setAttribute("d", path);
+          route.ink.setAttribute("d", path);
+          route.length = route.line.getTotalLength();
+          route.travelLength = route.length - bridge;
+        });
+      }
+      const route = routes[i];
+      const at = traveling
+        ? route.line.getPointAtLength(route.travelLength * k)
+        : null;
+      routes.forEach((route, j) => {
+        const { bridge, landingY: ey } = route;
+        const end = points[j + 1];
+        const endY = end.y - seams[j];
+        const pinned = Math.min(bridge, Math.max(0, endY + 0.37 * end.size - ey));
+        const drawn = i < j ? 0 : i === j
+          ? route.travelLength * k
+          : route.travelLength + pinned;
+        const offset = 1 - drawn / route.length;
+        if (offset !== route.offset) {
+          route.offset = offset;
+          route.ink.style.strokeDashoffset = String(offset);
+        }
       });
       const arc = 4 * k * (1 - k);
       // On long stretches park a small companion in the margin, clear of text.
@@ -209,14 +237,10 @@ export function useCatJourney(paused: boolean) {
         i === 1 ? Math.min(78, w * 0.16) : Math.min(132, w * 0.24),
         edge,
       );
-      const route = routes[i];
-      const at = traveling
-        ? route.line.getPointAtLength(route.length * k)
-        : null;
       const x = at ? at.x : a.x;
       const y = at ? seams[i] + at.y - 0.37 * size : a.y;
       // Both stations sample the same pose before the midpoint handoff.
-      const pose = traveling ? journeyPose(i, t, smooth(backward)) : undefined;
+      const pose = traveling ? journeyPose(i, k, smooth(backward)) : undefined;
       const active = t < 0.5 ? i : i + 1;
       stops.forEach((stop, j) => {
         const paired =
@@ -246,7 +270,9 @@ export function useCatJourney(paused: boolean) {
       if (!frame) frame = requestFrame(update, "route");
     }
     function measure() {
+      layoutChanged = true;
       for (const route of routes) {
+        route.trail.toggleAttribute("data-paused", paused || reduced.matches);
         const style = getComputedStyle(route.section);
         route.height = route.trail.getBoundingClientRect().height;
         route.inset = route.section.clientTop + parseFloat(style.paddingTop);
@@ -256,7 +282,7 @@ export function useCatJourney(paused: boolean) {
     }
     const resize = new ResizeObserver(measure);
     document
-      .querySelectorAll("#hero,section,.station")
+      .querySelectorAll("#hero,section,.station,.drawing,.cat-route,#hero figure")
       .forEach((el) => resize.observe(el));
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);

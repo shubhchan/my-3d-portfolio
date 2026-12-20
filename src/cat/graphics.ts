@@ -1,16 +1,3 @@
-export type Preference = "auto" | "2d" | "3d";
-export type Fallback = "software" | "unavailable" | "slow" | "lost";
-
-export function preference(): Preference {
-  try {
-    const stored = localStorage.getItem("cat-mode");
-    if (stored === "2d" || stored === "3d") return stored;
-  } catch {
-    /* Storage is optional. */
-  }
-  return "auto";
-}
-
 export function isSoftware(gl: WebGL2RenderingContext) {
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   const name = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
@@ -28,8 +15,7 @@ export function frameBudget() {
     frames = 0,
     fast = 0,
     highRefresh = false,
-    healthy = 0,
-    slow = 0;
+    healthy = 0;
   function resetWindow() {
     elapsed = frames = fast = 0;
   }
@@ -39,7 +25,7 @@ export function frameBudget() {
     },
     reset() {
       resetWindow();
-      healthy = slow = 0;
+      healthy = 0;
     },
     sample(ms: number) {
       if (ms < 3 || !Number.isFinite(ms)) return;
@@ -53,12 +39,9 @@ export function frameBudget() {
       const target = highRefresh ? 1000 / 120 : 1000 / 60;
       if (average > target * 1.28 && tier < scales.length - 1) {
         tier++;
-        healthy = slow = 0;
+        healthy = 0;
         return "resize";
       }
-      if (average > 42 && tier === scales.length - 1) {
-        if (++slow >= 3) return "fallback";
-      } else slow = 0;
       if (average < target * 1.07 && tier > 0) {
         if (++healthy >= 6) {
           tier--;
@@ -70,41 +53,23 @@ export function frameBudget() {
   };
 }
 
-// Probe only when Auto is actually requested. The first live renderer takes
-// ownership of this context, avoiding a second GPU allocation during startup.
-let reserved: WebGL2RenderingContext | undefined;
-function openContext(automatic: boolean) {
+export function takeContext() {
   const context = document.createElement("canvas").getContext("webgl2", {
     alpha: true,
     antialias: true,
-    failIfMajorPerformanceCaveat: automatic,
   });
   if (!context) return;
   if (isSoftware(context)) {
     // Forced software 3D is substantially faster supersampled than with MSAA.
-    if (!automatic) {
-      const alternate = document.createElement("canvas").getContext("webgl2", {
-        alpha: true,
-        antialias: false,
-      });
-      if (!alternate) return context;
-      context.getExtension("WEBGL_lose_context")?.loseContext();
-      return alternate;
-    }
+    const alternate = document.createElement("canvas").getContext("webgl2", {
+      alpha: true,
+      antialias: false,
+    });
+    if (!alternate) return context;
     context.getExtension("WEBGL_lose_context")?.loseContext();
-    return;
+    return alternate;
   }
   return context;
-}
-export function prepareAuto() {
-  reserved ??= openContext(true);
-  return !!reserved;
-}
-export function takeContext(automatic: boolean) {
-  const context = reserved;
-  reserved = undefined;
-  if (context && !context.isContextLost()) return context;
-  return openContext(automatic);
 }
 
 // Keep one backing pixel per CSS pixel even on slow frames. Only spend

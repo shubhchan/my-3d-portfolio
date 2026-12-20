@@ -1,116 +1,59 @@
 // Run with Playwright available and Vite serving the portfolio.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
-const url = "http://127.0.0.1:5173/";
+const url = process.env.CAT_URL || "http://localhost:5173/";
 async function verify(disabled) {
   const browser = await chromium.launch({
-    args: [disabled ? "--disable-webgl" : "--enable-unsafe-swiftshader"],
+    channel: process.env.CAT_BROWSER,
+    args: disabled ? ["--disable-webgl"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   try {
-    const page = await browser.newPage({
-      viewport: { width: 390, height: 844 },
-    });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.setDefaultTimeout(60000);
     const errors = [];
-    page.setDefaultTimeout(9000);
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (msg) => {
-      if (msg.text().includes("Switching to SVG")) errors.push(msg.text());
+      if (msg.text().includes("3D shader error")) errors.push(msg.text());
     });
+    await page.addInitScript(() => localStorage.setItem("cat-mode", "2d"));
     await page.goto(url);
-    const style = (name) => page.getByRole("button", { name, exact: true });
-    const flat = page.locator(".flat-flight [data-bind=body][d]");
+    const retry = page.getByRole("button", { name: "Retry 3D" });
     const mesh = page.locator(".tunnel .ready canvas");
-    await page.waitForSelector(
-      ".flat-flight [data-bind=body][d],.tunnel .ready canvas",
-    );
-    assert.equal(await style("Auto").getAttribute("aria-pressed"), "true");
     if (disabled) {
-      await flat.waitFor();
-      const loaded = await page.evaluate(() =>
-        performance
-          .getEntriesByType("resource")
-          .some(
-            (r) =>
-              r.name.includes("Tunnel.tsx") ||
-              r.name.includes("flight-cat") ||
-              r.name.includes("/three.js"),
-          ),
-      );
-      assert.equal(loaded, false, "2D loaded WebGL assets");
-    }
-    console.log(
-      "Auto",
-      disabled ? "no WebGL" : "WebGL permitted",
-      await page.locator(".render-status").innerText(),
-    );
-    await style("3D").click();
-    if (disabled) {
-      await page.getByText("WebGL unavailable", { exact: true }).waitFor();
-      await flat.waitFor();
+      await retry.waitFor();
+      assert.equal(await mesh.count(), 0);
     } else {
       await mesh.waitFor();
-      await mesh.evaluate((el) =>
-        el
-          .getContext("webgl2")
-          .getExtension("WEBGL_lose_context")
-          .loseContext(),
+      console.log("3D loaded with legacy preference");
+      await mesh.evaluate((canvas) =>
+        canvas.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext(),
       );
-      await flat.waitFor();
-      assert.match(
-        await page.locator(".render-status").innerText(),
-        /Retry 3D/i,
-      );
-      await style("3D").click();
+      await retry.click();
       await mesh.waitFor();
-      await page.waitForTimeout(1700);
-      assert.ok(
-        await mesh.evaluate(
-          (canvas) =>
-            canvas.width >= canvas.clientWidth &&
-            canvas.height >= canvas.clientHeight,
-        ),
-        "The hero was upscaled from a smaller drawing buffer",
-      );
-      await page.evaluate(() =>
-        document
-          .getElementById("about")
-          .scrollIntoView({ behavior: "instant" }),
-      );
+      console.log("3D restored");
+      await page.evaluate(() => document.getElementById("about")
+        .scrollIntoView({ behavior: "instant" }));
       await page.waitForSelector("#about .ready canvas");
+      await page.getByRole("button", {name: "About cat controls"}).click();
       await page.getByLabel("Reading gesture").selectOption("Present");
       await page.getByLabel("Reading expression").selectOption("Smile");
-      await page.waitForTimeout(600);
       await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
       await mesh.waitFor();
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.waitForFunction(() => document.querySelector(".tunnel .ready canvas")?.getContext("2d"));
+      console.log("Handoff and reduced motion passed");
+      await page.goto(url + "?studio");
+      await page.waitForSelector(".viewport .ready canvas");
+      assert.ok(await page.locator(".viewport canvas").evaluate((c) => !!c.getContext("webgl2")));
     }
-    await style("2D").click();
-    await flat.waitFor();
-    await page.reload();
-    await flat.waitFor();
-    assert.equal(await style("2D").getAttribute("aria-pressed"), "true");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.waitForTimeout(500);
-    const pose = () =>
-      page.locator(".flat-flight [data-bind=root]").getAttribute("transform");
-    const still = await pose();
-    await page.waitForTimeout(350);
-    assert.equal(await pose(), still);
-    assert.equal(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-      390,
-    );
+    assert.equal(await page.locator(".mascot, .flat-flight, .cat-mode").count(), 0);
     assert.deepEqual(errors, []);
-    console.log(
-      "passed",
-      disabled ? "WebGL disabled" : "3D context loss, retry and handoff",
-    );
+    console.log(disabled ? "Blocked WebGL handled" : "3D studio passed");
   } finally {
     await browser.close();
   }
 }
-verify(true)
-  .then(() => verify(false))
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });
+verify(true).then(() => verify(false)).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

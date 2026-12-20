@@ -1,23 +1,19 @@
-import {
-  prepareAuto,
-  preference,
-  type Preference,
-  type Fallback,
-} from "./cat/graphics";
+import { useId } from "react";
+import { fur } from "./cat/palette";
 import { extras, styles, type Extra, type Style } from "./cat/performance";
 import { SlidersHorizontal } from "lucide-react";
-import { flushSync } from "react-dom";
+import { createPortal } from "react-dom";
 import { useCatJourney } from "./cat/useCatJourney";
 import profile from "./profile.json";
 import { steps, type Step } from "./cat/stride";
-import Mascot from "./cat/Mascot";
 import type { Activity } from "./cat/actions";
 
 import { useEffect } from "react";
 import { Sun, Moon } from "lucide-react";
-import { lazy, Suspense, useState, type ComponentType } from "react";
+import { lazy, Suspense, useState, type ComponentType, type ReactNode } from "react";
 import {
   ArrowDown,
+  ChevronDown,
   ArrowUpRight,
   ArrowUp,
   Plus,
@@ -25,44 +21,56 @@ import {
   VolumeX,
 } from "lucide-react";
 type TunnelProps = import("./components/Tunnel").Settings;
-// A missing graphics module should leave navigation and the SVG rig usable.
-function FallbackCat({ onUnavailable, automatic }: TunnelProps) {
-  useEffect(
-    () => onUnavailable(automatic ? "software" : "unavailable"),
-    [onUnavailable, automatic],
-  );
+function MissingRenderer({ onUnavailable }: TunnelProps) {
+  useEffect(onUnavailable, [onUnavailable]);
   return null;
 }
-async function loadTunnel() {
-  try {
-    return await import("./components/Tunnel");
-  } catch {
-    return { default: FallbackCat };
-  }
-}
-const HardwareTunnel = lazy<ComponentType<TunnelProps>>(async () => {
-  try {
-    if (prepareAuto()) return await loadTunnel();
-  } catch {
-    /* WebGL may be blocked by the browser. */
-  }
-  return { default: FallbackCat };
-});
-const ManualTunnel = lazy<ComponentType<TunnelProps>>(loadTunnel);
-function Tunnel(props: TunnelProps) {
-  const View = props.automatic ? HardwareTunnel : ManualTunnel;
-  return <View {...props} />;
-}
+const Tunnel = lazy<ComponentType<TunnelProps>>(() =>
+  import("./components/Tunnel").catch(() => ({ default: MissingRenderer })),
+);
 const groups = {
   Featured: profile.projects.filter((p) => p.featured),
   Professional: profile.projects.filter((p) => p.company),
   Personal: profile.projects.filter((p) => !p.company),
 };
+function ControlPanel({
+  heading,
+  label,
+  children,
+}: {
+  heading: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <>
+      <div className="control-heading">
+        {heading}
+        <button
+          type="button"
+          className="control-toggle"
+          aria-label={label}
+          title={label}
+          aria-controls={id}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <ChevronDown size={21} aria-hidden="true" />
+        </button>
+      </div>
+      <div id={id} hidden={!open}>
+        {children}
+      </div>
+    </>
+  );
+}
+
 function Projects() {
   const [group, select] = useState<keyof typeof groups>("Featured");
   return (
     <div className="portfolio-list">
-      <h2>Selected work</h2>
       <div className="filters" role="group" aria-label="Project category">
         {(Object.keys(groups) as (keyof typeof groups)[]).map((key) => (
           <button
@@ -197,8 +205,8 @@ const previewStation =
         ? "Glide"
         : "Typing";
 function Drawing({
-  flat,
-  automatic,
+  controls,
+  unavailable,
   onUnavailable,
   motion,
   paused,
@@ -207,9 +215,9 @@ function Drawing({
   defaultExtra,
   defaultExpression,
 }: {
-  flat: boolean;
-  automatic: boolean;
-  onUnavailable: (reason: Fallback) => void;
+  controls: HTMLDivElement | null;
+  unavailable: boolean;
+  onUnavailable: () => void;
   motion: Activity;
   paused: boolean;
   speed: number;
@@ -247,10 +255,9 @@ function Drawing({
               }[motion]
         }
       >
-        {!flat && (
+        {!unavailable && (
           <Suspense>
             <Tunnel
-              automatic={automatic}
               onUnavailable={onUnavailable}
               extra={extra}
               expression={expression}
@@ -277,61 +284,59 @@ function Drawing({
             strokeWidth="4"
           />
         </svg>
-        <Mascot
-          motion={motion}
-          extra={extra}
-          expression={expression}
-          step={step}
-          paused={!flat || paused}
-        />
       </button>
-      <div className="steps" role="group" aria-label={motion + " cat motions"}>
-        <button aria-pressed={!step && !extra} onClick={() => selectStep()}>
-          {motion}
-        </button>
-        {steps.map((s) => (
-          <button
-            key={s}
-            aria-pressed={s === step}
-            onClick={() => selectStep(s)}
-          >
-            {s === "Walk" ? "Forward" : s}
-          </button>
-        ))}
-      </div>
-      <div className="cat-options">
-        <select
-          aria-label={motion + " gesture"}
-          value={extra ?? ""}
-          onChange={(e) => {
-            setStep(undefined);
-            setExtra((e.target.value as Extra) || undefined);
-          }}
-        >
-          <option value="">Gestures</option>
-          {extras.map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </select>
-        <select
-          aria-label={motion + " expression"}
-          value={expression}
-          onChange={(e) => setExpression(e.target.value as Style)}
-        >
-          {styles.map((x) => (
-            <option value={x} key={x}>
-              {x === "Auto" ? "Auto face" : x}
-            </option>
-          ))}
-        </select>
-        <a
-          href={`?studio&motion=${extra ?? step ?? motion}&face=${expression}`}
-          aria-label="Open motion studio"
-          title="Motion studio"
-        >
-          <SlidersHorizontal size={16} />
-        </a>
-      </div>
+      {controls && createPortal(
+        <>
+          <div className="steps" role="group" aria-label={motion + " cat motions"}>
+            <button aria-pressed={!step && !extra} onClick={() => selectStep()}>
+              {motion}
+            </button>
+            {steps.map((s) => (
+              <button
+                key={s}
+                aria-pressed={s === step}
+                onClick={() => selectStep(s)}
+              >
+                {s === "Walk" ? "Forward" : s}
+              </button>
+            ))}
+          </div>
+          <div className="cat-options">
+            <select
+              aria-label={motion + " gesture"}
+              value={extra ?? ""}
+              onChange={(e) => {
+                setStep(undefined);
+                setExtra((e.target.value as Extra) || undefined);
+              }}
+            >
+              <option value="">Gestures</option>
+              {extras.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <select
+              aria-label={motion + " expression"}
+              value={expression}
+              onChange={(e) => setExpression(e.target.value as Style)}
+            >
+              {styles.map((x) => (
+                <option value={x} key={x}>
+                  {x === "Auto" ? "Auto face" : x}
+                </option>
+              ))}
+            </select>
+            <a
+              href={`?studio&motion=${extra ?? step ?? motion}&face=${expression}`}
+              aria-label="Open motion studio"
+              title="Motion studio"
+            >
+              <SlidersHorizontal size={16} />
+            </a>
+          </div>
+        </>,
+        controls,
+      )}
     </aside>
   );
 }
@@ -340,12 +345,13 @@ function CatRoute() {
     <svg className="cat-route" aria-hidden="true">
       <path className="route-line" />
       <path className="route-progress" pathLength="1" strokeDasharray="1" />
-      <circle r="4" />
-      <circle r="4" />
     </svg>
   );
 }
 function Portfolio() {
+  const [contactControls, setContactControls] = useState<HTMLDivElement | null>(null);
+  const [aboutControls, setAboutControls] = useState<HTMLDivElement | null>(null);
+  const [projectsControls, setProjectsControls] = useState<HTMLDivElement | null>(null);
   const [speed, change] = useState(24);
   const heroFace = previewStation === "Glide" ? previewFace : "Auto";
   useEffect(() => {
@@ -363,32 +369,10 @@ function Portfolio() {
     );
     return () => cancelAnimationFrame(id);
   }, []);
-  const [fallback, setFallback] = useState<Fallback>();
-  const [mode, setMode] = useState<Preference>(preference);
-  const automatic = mode === "auto";
-  const flat = mode === "2d" || !!fallback;
-  const onUnavailable = (reason: Fallback) => setFallback(reason);
+  const [unavailable, setUnavailable] = useState(false);
+  const onUnavailable = () => setUnavailable(true);
   const paused = false;
   useCatJourney(paused);
-  function switchCat(next: Preference) {
-    if (next === mode && !fallback) return;
-    const changeMode = () => {
-      setFallback(undefined);
-      setMode(next);
-      try {
-        localStorage.setItem("cat-mode", next);
-      } catch {
-        /* Storage is optional. */
-      }
-    };
-    if (
-      !paused &&
-      document.startViewTransition &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      document.startViewTransition(() => flushSync(changeMode));
-    } else changeMode();
-  }
   const [angle, turn] = useState(0);
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -435,7 +419,7 @@ function Portfolio() {
               shapeRendering="crispEdges"
               aria-hidden
             >
-              <path fill="#ffbd45" d="M1 2h3v2h2v2h8V4h2V2h3v12h-2v2H3v-2H1Z" />
+              <path fill={fur} d="M1 2h3v2h2v2h8V4h2V2h3v12h-2v2H3v-2H1Z" />
               <path
                 fill="#281635"
                 stroke="none"
@@ -459,7 +443,24 @@ function Portfolio() {
         </header>
         <main>
           <div className="intro">
-            <strong>{profile.name}</strong>
+            <ControlPanel heading={<strong>{profile.name}</strong>} label="Wind tunnel controls">
+              <div className="wind-controls" role="group" aria-label="Wind tunnel controls">
+                <label htmlFor="wind-speed">Wind</label>
+                <input
+                  id="wind-speed"
+                  className="wind-slider"
+                  type="range"
+                  aria-label="Wind speed"
+                  aria-valuetext={`${speed} m/s`}
+                  title={`Wind speed · ${speed} m/s`}
+                  min="5"
+                  max="50"
+                  value={speed}
+                  onChange={(e) => change(+e.target.value)}
+                />
+                <output htmlFor="wind-speed">{speed} m/s</output>
+              </div>
+            </ControlPanel>
             <h1>
               Full Stack
               <br />
@@ -478,23 +479,17 @@ function Portfolio() {
               </a>
             </div>
           </div>
+          {unavailable && (
+            <div className="graphics-error" role="alert">
+              3D unavailable. Check WebGL 2.
+              <button onClick={() => setUnavailable(false)}>Retry 3D</button>
+            </div>
+          )}
           <figure aria-label="Interactive wind tunnel">
-            {flat ? (
-              <div className="flat-flight">
-                <canvas className="air" aria-hidden="true" />
-                <Mascot
-                  motion="Glide"
-                  expression={heroFace}
-                  angle={angle}
-                  speed={speed}
-                  paused={paused}
-                />
-              </div>
-            ) : (
+            {!unavailable && (
               <div className="tunnel">
                 <Suspense>
                   <Tunnel
-                    automatic={automatic}
                     onUnavailable={onUnavailable}
                     expression={heroFace}
                     angle={angle}
@@ -550,100 +545,42 @@ function Portfolio() {
               }}
               onDoubleClick={() => turn(0)}
             />
-            <figcaption>
-              <div className="cat-mode" role="group" aria-label="Cat style">
-                {(["auto", "2d", "3d"] as const).map((choice) => (
-                  <button
-                    type="button"
-                    key={choice}
-                    aria-pressed={
-                      choice === (fallback && !automatic ? "2d" : mode)
-                    }
-                    onClick={() => switchCat(choice)}
-                  >
-                    {choice === "auto" ? "Auto" : choice.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-              <input
-                className="wind-slider"
-                type="range"
-                aria-label="Wind speed"
-                aria-valuetext={`${speed} m/s`}
-                title={`Wind speed · ${speed} m/s`}
-                min="5"
-                max="50"
-                value={speed}
-                onChange={(e) => change(+e.target.value)}
-              />
-              <span className="render-status" role="status">
-                {fallback === "lost"
-                  ? "2D · Retry 3D"
-                  : fallback === "unavailable"
-                    ? "WebGL unavailable"
-                    : ""}
-              </span>
-            </figcaption>
           </figure>
         </main>
       </div>
       <CatRoute />
       <section id="projects">
         <Drawing
-          flat={flat}
-          automatic={automatic}
+          unavailable={unavailable}
           onUnavailable={onUnavailable}
           speed={speed}
+          controls={projectsControls}
           motion="Typing"
           defaultExpression="Smile"
           paused={paused}
         />
         <div className="project-track">
+          <ControlPanel heading={<h2>Selected work</h2>} label="Projects cat controls">
+            <div className="motion-controls" ref={setProjectsControls} />
+          </ControlPanel>
           <Projects />
-        </div>
-      </section>
-      <CatRoute />
-      <section id="lab">
-        <Drawing
-          flat={flat}
-          automatic={automatic}
-          onUnavailable={onUnavailable}
-          speed={speed}
-          motion="Typing"
-          defaultExtra="Jump"
-          defaultExpression="Surprise"
-          paused={paused}
-        />
-        <div>
-          <h2>Motion &amp; 3D Lab</h2>
-          <p>
-            Every station on this page shares one continuous cat rig—switch
-            between 2D SVG and real-time 3D WebGL, or jump into the studio to
-            test poses frame by frame.
-          </p>
-          <div className="demo-links">
-            <a href="?studio">
-              Open motion studio <ArrowUpRight size={15} />
-            </a>
-            <a href="#hero">
-              Back to wind tunnel <ArrowUp size={15} />
-            </a>
-          </div>
         </div>
       </section>
       <CatRoute />
       <section id="about">
         <Drawing
-          flat={flat}
-          automatic={automatic}
+          unavailable={unavailable}
           onUnavailable={onUnavailable}
           speed={speed}
+          controls={aboutControls}
           motion="Reading"
           defaultExpression="Chirp"
           paused={paused}
         />
         <div>
-          <h2>About me</h2>
+          <ControlPanel heading={<h2>About me</h2>} label="About cat controls">
+            <div className="motion-controls" ref={setAboutControls} />
+          </ControlPanel>
           <p>
             I’m {profile.name}. I work across mobile apps, web interfaces, and
             APIs. For outdoor media inspections, I built a queue that saves
@@ -677,96 +614,22 @@ function Portfolio() {
         </div>
       </section>
       <CatRoute />
-      <section id="skills">
-        <Drawing
-          flat={flat}
-          automatic={automatic}
-          onUnavailable={onUnavailable}
-          speed={speed}
-          motion="Reading"
-          defaultExtra="Wink"
-          defaultExpression="Hello"
-          paused={paused}
-        />
-        <div>
-          <h2>Technical Stack</h2>
-          <p>
-            Tools and frameworks I ship with across web, mobile, backend, and
-            real-time 3D graphics.
-          </p>
-          <dl>
-            {profile.skills.map((skill) => (
-              <div key={skill.category}>
-                <dt>{skill.category}</dt>
-                <dd>{skill.items}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-      <CatRoute />
-      <section id="milestones">
-        <Drawing
-          flat={flat}
-          automatic={automatic}
-          onUnavailable={onUnavailable}
-          speed={speed}
-          motion="Reading"
-          defaultExtra="Nap"
-          defaultExpression="Yawn"
-          paused={paused}
-        />
-        <div>
-          <h2>Downtime &amp; Milestones</h2>
-          <p>
-            From 100,000+ Play Store downloads on Ruthless Launcher to
-            offline-first field apps—built to stay fast even when the network
-            naps.
-          </p>
-        </div>
-      </section>
-      <CatRoute />
-      <section id="goodies">
-        <Drawing
-          flat={flat}
-          automatic={automatic}
-          onUnavailable={onUnavailable}
-          speed={speed}
-          motion="Delivery"
-          defaultExtra="Present"
-          defaultExpression="Smile"
-          paused={paused}
-        />
-        <div>
-          <h2>Résumé &amp; Extras</h2>
-          <p>
-            Grab a copy of my résumé or explore the motion studio presets.
-          </p>
-          <div className="demo-links">
-            <a href={profile.resume} target="_blank" rel="noreferrer">
-              Download résumé <ArrowUpRight size={15} />
-            </a>
-            <a href="?studio">
-              Motion studio <ArrowUpRight size={15} />
-            </a>
-          </div>
-        </div>
-      </section>
-      <CatRoute />
       <footer id="contact">
         <section>
           <Drawing
-            flat={flat}
-            automatic={automatic}
+            unavailable={unavailable}
             onUnavailable={onUnavailable}
             speed={speed}
+            controls={contactControls}
             motion="Delivery"
             defaultExtra="Hello"
             defaultExpression="Hello"
             paused={paused}
           />
           <div>
-            <h2>Let’s work together</h2>
+            <ControlPanel heading={<h2>Let’s work together</h2>} label="Contact cat controls">
+              <div className="motion-controls" ref={setContactControls} />
+            </ControlPanel>
             <a className="pill" href={`mailto:${profile.email}`}>
               {profile.email} <ArrowUpRight />
             </a>

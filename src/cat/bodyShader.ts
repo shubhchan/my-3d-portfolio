@@ -9,6 +9,7 @@ varying vec3 catSurface;
 varying float facing;
 uniform vec4 catEyes;
 uniform vec3 catMouth;
+uniform vec4 portraitTransform;
 float coverage(float distanceToEdge,float aa){
   return 1.-smoothstep(-aa,aa,distanceToEdge);
 }
@@ -16,6 +17,10 @@ vec3 drawPortrait(vec3 fur){
   // Interpolate local coordinates continuously across silhouette triangles.
   // Mask the rear after interpolation to prevent a second, stretched face.
   vec2 p=vec2(373.)+vec2(catSurface.x,.36-catSurface.y)*484.9;
+  float faceCos=cos(portraitTransform.z), faceSin=sin(portraitTransform.z);
+  p=mat2(faceCos,-faceSin,faceSin,faceCos)*(p-vec2(370.,327.)-portraitTransform.xy);
+  p.x/=max(.1,portraitTransform.w);
+  p+=vec2(370.,327.);
   float aa=clamp(.48*length(vec2(dFdx(p.y),dFdy(p.y))),.6,3.);
   float footprint=max(length(dFdx(p)),length(dFdy(p)));
   float visible=smoothstep(.04,.22,facing)*(1.-smoothstep(10.,22.,footprint));
@@ -62,6 +67,7 @@ vec3 drawPortrait(vec3 fur){
 
 export function bodyShader(gold: T.MeshStandardMaterial) {
   const material = gold.clone();
+  const ears = new T.Vector2(), transform = new T.Vector4(0, 0, 0, 1);
   const eyes = new T.Vector4(0, 0, 1, 1),
     mouth = new T.Vector3(0, 1, 19);
   const left = new T.Vector3(),
@@ -69,6 +75,8 @@ export function bodyShader(gold: T.MeshStandardMaterial) {
   material.customProgramCacheKey = () => "cat-portrait-1";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      earAngles: { value: ears },
+      portraitTransform: { value: transform },
       catEyes: { value: eyes },
       catMouth: { value: mouth },
       leftFoot: { value: left },
@@ -76,6 +84,7 @@ export function bodyShader(gold: T.MeshStandardMaterial) {
     });
     shader.vertexShader =
       `uniform vec3 leftFoot,rightFoot;
+      uniform vec2 earAngles;
       varying vec3 catSurface;
 varying float facing;
       ` +
@@ -97,6 +106,8 @@ varying float facing;
           `
       #include <begin_vertex>
       transformed+=foot*leg*leg*(3.-2.*leg);
+      float earAngle=mix(earAngles.x,earAngles.y,smoothstep(-.06,.06,position.x));
+      transformed.x+=max(0.,position.y-.69)*sin(earAngle);
       `,
         );
     shader.fragmentShader =
@@ -117,6 +128,14 @@ varying float facing;
       "leftEye" | "rightEye" | "mouth" | "mouthWidth" | "pupilRadius"
     >,
   ) {
+    if ("leftEar" in face) {
+      const pose = face as Pose;
+      ears.set(pose.leftEar, pose.rightEar).multiplyScalar(Math.PI / 180);
+      transform.set(pose.faceX, pose.faceY, pose.faceAngle * Math.PI / 180, pose.faceScale);
+    } else {
+      ears.set(0, 0);
+      transform.set(0, 0, 0, 1);
+    }
     eyes.set(x, y, face.leftEye, face.rightEye);
     mouth.set(face.mouth, face.mouthWidth, face.pupilRadius);
   }

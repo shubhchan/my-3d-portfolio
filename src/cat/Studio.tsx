@@ -24,7 +24,7 @@ import {
   FastForward,
   Repeat2,
 } from "lucide-react";
-import Mascot from "./Mascot";
+import Tunnel from "../components/Tunnel";
 import { clips, motions, type Motion, type Pose } from "./rig";
 import { studioPose, transitionPose, styles, type Style } from "./performance";
 import "./studio.css";
@@ -85,6 +85,7 @@ const initial = motions.find((m) => m === query.get("motion")) ?? "Reading";
 const initialFace = styles.find((s) => s === query.get("face")) ?? "Auto";
 const fps = 60;
 export default function Studio() {
+  const [unavailable, setUnavailable] = useState(false);
   const [motion, choose] = useState<Motion>(initial);
   const [style, expression] = useState<Style>(initialFace);
   const [speed, rate] = useState(1);
@@ -234,7 +235,18 @@ export default function Studio() {
             </div>
             <div className="play-state">{playing ? "Playing" : "Paused"}</div>
             <div className="target-ring" />
-            <Mascot motion={motion} phase={phase} offsets={frame} />
+            {unavailable ? (
+              <button onClick={() => setUnavailable(false)}>Retry 3D</button>
+            ) : (
+              <Tunnel
+                mode={motion === "Typing" || motion === "Delivery" ? motion : "Reading"}
+                studioPose={frame}
+                angle={0}
+                speed={24}
+                paused
+                onUnavailable={() => setUnavailable(true)}
+              />
+            )}
             <a
               className="on-site"
               href={`?clip=${motion}&face=${style}`}

@@ -2,20 +2,19 @@ const { chromium } = require("playwright");
 (async () => {
   const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
   try {
-    for (const mode of ["3d", "2d"]) {
+    {
       const p = await b.newPage({ viewport: { width: 1006, height: 519 } });
       p.on("pageerror", console.error);
       p.on("console", (m) => {
         if (m.type() === "warning") console.log(m.text().slice(0, 110));
       });
-      await p.addInitScript((m) => localStorage.setItem("cat-mode", m), mode);
       await p.goto("http://127.0.0.1:5173");
-      await p.waitForSelector(mode === "3d" ? ".ready" : ".flat-flight", {
+      await p.waitForSelector(".ready canvas", {
         timeout: 6000,
       });
       await p.waitForTimeout(1300);
       console.log(
-        mode,
+        "3D",
         "hero, down, contact, up. Columns: fps, p95 ms, max ms, long tasks, longest task ms",
         await p.evaluate(async () => {
           const out = [],

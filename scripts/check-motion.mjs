@@ -187,10 +187,9 @@ for(const fps of [60,120,144]){
  assert.equal(budget.scale,1,"quality did not recover")
 }
 const slow=frameBudget()
-let fallback=false
-for(let i=0;i<120;i++)if(slow.sample(55)==="fallback")fallback=true
-assert.ok(fallback)
-console.log("Graphics quality, high refresh and software fallback passed")
+for(let i=0;i<120;i++)assert.notEqual(slow.sample(55),"fallback")
+assert.equal(slow.scale,0.58)
+console.log("Graphics quality, high refresh and sustained 3D passed")
 
 const {cancelFrame,requestFrame}=await load("frames")
 const ticks=[],order=[]

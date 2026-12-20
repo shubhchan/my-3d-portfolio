@@ -168,7 +168,8 @@ main.workbench {
   outline: 1px solid var(--line);
   outline-offset: 16px;
 }
-.viewport .mascot {
+.viewport .webgl {
+  pointer-events: none;
   position: absolute;
   width: 97%;
   height: 92%;

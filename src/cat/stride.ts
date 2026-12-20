@@ -32,12 +32,12 @@ export function stride(step: Step, phase: number) {
     left: {
       x: distance * swing,
       z: swing * (backward ? -0.1 : 0.13),
-      y: left * (kick ? 0.145 : backward ? 0.065 : 0.09),
+      y: left ** 2 * (kick ? 0.145 : backward ? 0.065 : 0.09),
     },
     right: {
       x: -distance * swing,
       z: -swing * (backward ? -0.1 : 0.13),
-      y: right * (kick ? 0.145 : backward ? 0.065 : 0.09),
+      y: right ** 2 * (kick ? 0.145 : backward ? 0.065 : 0.09),
     },
     swing,
     pass,
@@ -134,7 +134,7 @@ export function journeyPose(leg: number, t: number, backward = 0) {
     // Reverse scroll already reverses foot phase. Keep the same planted
     // foot and soften the reach and bounce into a shorter backstep.
     gait.roll *= 0.52 - 0.16 * backward;
-    gait.y *= 0.38 - 0.14 * backward;
+    gait.y *= 0.26 - 0.1 * backward;
     for (const foot of [gait.left, gait.right]) {
       foot.x *= direction * (0.83 - 0.18 * backward);
       foot.y *= 0.82 - 0.23 * backward;
@@ -143,7 +143,7 @@ export function journeyPose(leg: number, t: number, backward = 0) {
   }
   if (leg === 0) {
     const hop = Math.sin(Math.PI * ease((t - 0.34) / 0.32)) ** 2;
-    gait.y += 0.16 * hop;
+    gait.y += 0.1 * hop;
     gait.spread = hop;
     gait.left.y += 0.08 * hop;
     gait.right.y += 0.08 * hop;
@@ -151,7 +151,7 @@ export function journeyPose(leg: number, t: number, backward = 0) {
   if (spinning) {
     const rise = Math.sin(Math.PI * ease((t - 0.31) / 0.38)) ** 2;
     gait.x = 0;
-    gait.y += 0.15 * rise;
+    gait.y += 0.1 * rise;
     gait.spread = rise;
     gait.roll = 0.14 * Math.sin(2 * Math.PI * t);
     gait.left.y += 0.08 * rise;
@@ -160,7 +160,7 @@ export function journeyPose(leg: number, t: number, backward = 0) {
     gait.roll *= 1.85;
     gait.x *= 1.5;
   }
-  const spin = spinning ? 2 * Math.PI * ease((t - 0.29) / 0.42) : 0;
+  const spin = spinning ? 2 * Math.PI * ease((t - 0.22) / 0.56) : 0;
   return { gait, weight, spin, leg, t };
 }
 export const journeys = new WeakMap<Element, ReturnType<typeof journeyPose>>();

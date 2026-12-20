@@ -1,13 +1,15 @@
+import { armReach } from "../cat/proportions";
+import { fur } from "../cat/palette";
 import { bodyShader } from "../cat/bodyShader";
 import {
   frameBudget,
+  isSoftware,
   renderDensity,
   takeContext,
-  type Fallback,
 } from "../cat/graphics";
 import { requestFrame, cancelFrame } from "../cat/frames";
 import { travelFace, createPerformance, type Choice } from "../cat/performance";
-import { clips, reading } from "../cat/rig";
+import { clips, reading, type Pose } from "../cat/rig";
 import { watchCat } from "../cat/visibility";
 import { armSwing, gestureAim, flightYaw } from "../cat/interaction";
 import { airField, flightTilt } from "../cat/airflow";
@@ -31,9 +33,9 @@ import * as T from "three";
 // between stations so they share the context and compiled shader programs.
 let shared: T.WebGLRenderer | undefined;
 let users = 0;
-function acquireRenderer(automatic: boolean) {
+function acquireRenderer() {
   if (!shared) {
-    const context = takeContext(automatic);
+    const context = takeContext();
     if (!context) return;
     const canvas = context.canvas as HTMLCanvasElement;
     shared = new T.WebGLRenderer({
@@ -44,7 +46,7 @@ function acquireRenderer(automatic: boolean) {
     });
     shared.debug.onShaderError = (gl, program, vertex, fragment) => {
       console.warn(
-        "Switching to SVG",
+        "3D shader error",
         gl.getProgramInfoLog(program),
         gl.getShaderInfoLog(vertex),
         gl.getShaderInfoLog(fragment),
@@ -244,8 +246,8 @@ export type Settings = Choice & {
   speed: number;
   paused: boolean;
   angle: number;
-  automatic: boolean;
-  onUnavailable: (reason: Fallback) => void;
+  studioPose?: Pose;
+  onUnavailable: () => void;
   mode?: Activity;
   step?: Step;
 };
@@ -270,12 +272,10 @@ export default function Tunnel(settings: Settings) {
         geo.dispose();
         return;
       }
-      const acquired = acquireRenderer(state.current.automatic);
+      const acquired = acquireRenderer();
       if (!acquired) {
         geo.dispose();
-        state.current.onUnavailable(
-          state.current.automatic ? "software" : "unavailable",
-        );
+        state.current.onUnavailable();
         return;
       }
       const renderer = acquired;
@@ -288,13 +288,13 @@ export default function Tunnel(settings: Settings) {
         "webglcontextlost",
         (event) => {
           event.preventDefault();
-          state.current.onUnavailable("lost");
+          state.current.onUnavailable();
         },
         { signal: abort.signal },
       );
       canvas.addEventListener(
         "shadererror",
-        () => state.current.onUnavailable("unavailable"),
+        () => state.current.onUnavailable(),
         { signal: abort.signal },
       );
       canvas.style.cssText = "width:100%;height:100%";
@@ -314,9 +314,9 @@ export default function Tunnel(settings: Settings) {
       const cat = new T.Group();
       scene.add(cat);
       const gold = new T.MeshStandardMaterial({
-        color: 0xffb735,
-        roughness: 0.52,
-        metalness: 0.09,
+        color: fur,
+        roughness: 0.78,
+        metalness: 0,
       });
       const { material, paint, moveFeet } = bodyShader(gold);
       const body = new T.Mesh(geo, material);
@@ -343,6 +343,8 @@ export default function Tunnel(settings: Settings) {
               new T.Vector3(0.56 * s, -0.32, 0.08),
               new T.Vector3(0.54 * s, -0.59, 0.08),
             );
+            for (const point of [curve.v1, curve.v2, curve.v3])
+              point.lerp(curve.v0, 1 - armReach);
             const tube = new T.Mesh(
               new T.TubeGeometry(curve, 36, 0.027, 12, false),
               gold,
@@ -355,12 +357,12 @@ export default function Tunnel(settings: Settings) {
             cat.add(tube);
             return tube;
           });
-      scene.add(new T.HemisphereLight(0xfff7db, 0x965036, 1.4));
+      scene.add(new T.HemisphereLight(0xffffff, 0x999999, 1.4));
       for (const [x, y, z, color, power] of [
-        [-4, 6, 4, 0xfff4df, 2.45],
-        [3, 1, -3, 0x75dfff, 3.8],
-        [-3, -2, -2, 0xff7b21, 3],
-        [0, 0, 4, 0xffe1ba, 0.55],
+        [-4, 6, 4, 0xffffff, 2.45],
+        [3, 1, -3, 0xffffff, 1.35],
+        [-3, -2, -2, 0xffffff, 1.05],
+        [0, 0, 4, 0xffffff, 0.65],
       ]) {
         const light = new T.DirectionalLight(color, power);
         light.position.set(x, y, z);
@@ -379,6 +381,7 @@ export default function Tunnel(settings: Settings) {
       invalidate.current = schedule;
       let drawn = false;
       const budget = frameBudget();
+      const software = isSoftware(renderer.getContext() as WebGL2RenderingContext);
       const multisampled =
         renderer.getContext().getContextAttributes()?.antialias ?? false;
 
@@ -402,6 +405,10 @@ export default function Tunnel(settings: Settings) {
           budget.scale,
           multisampled,
         );
+        // On CPU-backed WebGL, reduce pixel work before sacrificing motion.
+        if (software && !state.current.studioPose) {
+          density = Math.min(density, Math.max(1, 1.25 * budget.scale));
+        }
         flow?.detail(budget.scale);
         previous = "";
         schedule();
@@ -418,12 +425,12 @@ export default function Tunnel(settings: Settings) {
       let client: T.Vector2 | undefined,
         trigger = mode === "Typing" ? 1.9 : mode ? 0.45 : -10,
         aim = 0;
-      const region = target.closest("section") || target.closest("figure")!;
+      const region = target.closest(".viewport, section, figure")!;
       const events = { signal: abort.signal };
       // A single welcome runs on the visible timeline. Further reactions require input.
       // Section gestures and scrolling have independent timing.
       const surface = mode
-        ? target.closest<HTMLButtonElement>(".drawing")!
+        ? target.closest<HTMLElement>(".drawing, .viewport")!
         : region.querySelector<HTMLElement>(".rotate")!;
       const stop = mode ? surface : region;
       const restFeet = stride("Walk", 0);
@@ -503,9 +510,13 @@ export default function Tunnel(settings: Settings) {
       function render(now: number) {
         frame = undefined;
         const { speed, paused, angle, step } = state.current;
+        const editing = state.current.studioPose;
         const still = media.matches || paused;
+        if (editing) elapsed = 0;
         const day = document.documentElement.dataset.theme === "light";
-        if (still) {
+        if (editing) {
+          previous = "";
+        } else if (still) {
           const key = [
             speed,
             angle,
@@ -527,10 +538,6 @@ export default function Tunnel(settings: Settings) {
         if (!still && drawn) {
           const decision = budget.sample(interval);
           if (decision === "resize") resize();
-          if (decision === "fallback" && state.current.automatic) {
-            state.current.onUnavailable("slow");
-            return;
-          }
         }
         if (!still) elapsed += dt;
         wind = still ? speed / 50 : T.MathUtils.damp(wind, speed / 50, 12, dt);
@@ -567,7 +574,9 @@ export default function Tunnel(settings: Settings) {
               elapsed - reactionStart,
               dt,
             );
-        const layer = perform(state.current, face, dt, weight, media.matches);
+        const layer = editing
+          ? { pose: editing, amount: 1 }
+          : perform(state.current, face, dt, weight, media.matches);
         travelFace(face, travel);
         const station = mode
           ? withJourney(stridePlayer(step, elapsed, dt, media.matches), travel)
@@ -585,7 +594,8 @@ export default function Tunnel(settings: Settings) {
         const scanX =
           page?.x ?? (mode === "Typing" ? 6 * Math.sin(Math.PI * elapsed) : 0);
         const scanY = page?.y ?? (mode === "Typing" ? 5 : 0);
-        paint(gaze.x * 14 + scanX * focus, gaze.y * 9 + scanY * focus, face);
+        if (editing) paint(editing.gazeX, editing.gazeY, editing);
+        else paint(gaze.x * 14 + scanX * focus, gaze.y * 9 + scanY * focus, face);
         rotation = still
           ? angle
           : rotation +
@@ -624,6 +634,7 @@ export default function Tunnel(settings: Settings) {
             gait,
             amount,
             layer,
+            editing,
           );
           cat.rotation.y += travel?.spin ?? 0;
           const height = T.MathUtils.clamp(
@@ -689,17 +700,17 @@ export default function Tunnel(settings: Settings) {
           canvas.height !== Math.floor(height * density)
         )
           renderer.setDrawingBufferSize(width, height, density);
-        if (!still && canvas.parentElement !== target) {
+        if ((!still || editing) && canvas.parentElement !== target) {
           target.replaceChildren(canvas);
         }
         try {
           renderer.render(scene, camera);
         } catch (error) {
-          console.warn("Using animated SVG cat", error);
-          state.current.onUnavailable("unavailable");
+          console.warn("3D cat unavailable", error);
+          state.current.onUnavailable();
           return;
         }
-        if (still) {
+        if (still && !editing) {
           snapshot.width = canvas.width;
           snapshot.height = canvas.height;
           snapshot.getContext("2d")!.drawImage(canvas, 0, 0);
@@ -720,7 +731,7 @@ export default function Tunnel(settings: Settings) {
       // Start compilation while the incoming station is still outside the viewport.
       if (renderer.extensions.has("KHR_parallel_shader_compile")) {
         renderer.compileAsync(scene, camera).catch(() => {
-          if (!abort.signal.aborted) state.current.onUnavailable("unavailable");
+          if (!abort.signal.aborted) state.current.onUnavailable();
         });
       }
       const release = watchCat(target, stop, (visible) => {
@@ -758,12 +769,12 @@ export default function Tunnel(settings: Settings) {
         lazy.disconnect();
         start().catch((e) => {
           if (!abort.signal.aborted) {
-            console.warn("Using animated SVG cat", e);
-            state.current.onUnavailable("unavailable");
+            console.warn("3D cat unavailable", e);
+            state.current.onUnavailable();
           }
         });
       },
-      { rootMargin: "100px" },
+      { rootMargin: "100% 0px" },
     );
     lazy.observe(target);
     return () => {
@@ -771,6 +782,6 @@ export default function Tunnel(settings: Settings) {
       abort.abort();
       dispose();
     };
-  }, [mode, settings.automatic]);
+  }, [mode]);
   return <div className="webgl" ref={el} aria-hidden="true" />;
 }

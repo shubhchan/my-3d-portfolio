@@ -84,7 +84,7 @@
       "company": null,
       "featured": true,
       "tagline": "A Three.js playground for flight and character animation.",
-      "summary": "I built this portfolio around a flying cat. You can switch between 2D and 3D, rotate the cat, and adjust the wind speed to see how the airflow changes.",
+      "summary": "I built this portfolio around a flying cat. You can rotate the 3D cat and adjust the wind speed to see how the airflow changes.",
       "metrics": "",
       "highlights": [
         "Custom GLSL shaders draw airflow around the cat.",

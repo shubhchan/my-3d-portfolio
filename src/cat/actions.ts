@@ -1,5 +1,6 @@
+import { armReach } from "./proportions";
 import type { Layer } from "./performance";
-import { reading, clips } from "./rig";
+import { reading, clips, type Pose } from "./rig";
 import type { stride } from "./stride";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -47,6 +48,8 @@ function limb(side: number, mat: T.Material) {
       attribute.setUsage(T.DynamicDrawUsage);
   }
   function bend(elbow: T.Vector3, wrist: T.Vector3) {
+    elbow.lerp(start, 1 - armReach);
+    wrist.lerp(start, 1 - armReach);
     if (curve.v1.equals(elbow) && curve.v2.equals(wrist)) return;
     fromShoulder.subVectors(elbow, start);
     toWrist.subVectors(wrist, elbow);
@@ -170,12 +173,20 @@ export function activity(
     gait: ReturnType<typeof stride>,
     amount: number,
     layer?: Layer,
+    editing?: Pose,
   ) => {
     const k = layer?.amount ?? 0;
     const pose = layer?.pose;
     const page =
       mode === "Reading" ? reading((time / clips.Reading.seconds) % 1) : null;
-    moveFeet(gait, amount);
+    if (editing) {
+      gait.left.x = -editing.leftFoot / 210;
+      gait.right.x = -editing.rightFoot / 210;
+      gait.left.y = editing.leftLift / 280;
+      gait.right.y = editing.rightLift / 280;
+      gait.left.z = gait.right.z = 0;
+    }
+    moveFeet(gait, editing ? 1 : amount);
     cat.position.x = gait.x * amount;
     cat.position.y += amount * (gait.y - 0.07);
     cat.rotation.y = T.MathUtils.lerp(cat.rotation.y, gait.turn, amount * 0.9);
@@ -217,6 +228,14 @@ export function activity(
       : page
         ? (-page.bank * Math.PI) / 180
         : 0.025 * Math.sin(time * 1.8);
+    if (editing) {
+      const item = editing.prop === "gift" ? gift : prop;
+      prop.visible = item === prop && editing.prop !== "none";
+      item.position.x = editing.propX / 400;
+      item.position.y = (mode === "Typing" ? -0.359 : -0.264) - editing.propY / 400;
+      item.rotation.z = -editing.propAngle * Math.PI / 180;
+      item.scale.setScalar(editing.propScale);
+    }
     prop.rotation.x = mode === "Reading" ? -0.15 : 0;
     arms.forEach((a, i) => {
       const s = i ? 1 : -1;
