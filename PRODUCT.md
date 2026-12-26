@@ -1,0 +1,1 @@
+Shubh builds multi-tenant SaaS platforms. Visitors can scroll through an engineering workstation or read a classic edition. Ruthless Launcher and Calmly are personal work. Client work remains anonymous. Tenant isolation is unconfirmed.

@@ -1,22 +1,82 @@
 <!doctype html>
-<html lang="en" class="scroll-smooth">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shubham Chandok — Full Stack Developer, Mobile &amp; Web</title>
-    <meta
-      name="description"
-      content="Shubham Chandok’s portfolio of web platforms, SaaS products, Flutter apps and Android projects, including Ruthless Launcher."
-    />
-    <link rel="canonical" href="https://shubbyy.com/" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>%copy.name% — Multi-tenant SaaS developer</title>
+    <meta name="description" content="%copy.line%" />
+    <link rel="icon" href="/mark.svg" />
     <script>
-      document.documentElement.dataset.theme =
-        localStorage.getItem("theme") || "dark";
+      ;(function () {
+        const web = /\/web\/?$/.test(location.pathname)
+        const root = document.documentElement
+        const capable =
+          !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          !!window.WebGL2RenderingContext
+        let choice
+        try {
+          choice = localStorage.getItem('edition')
+        } catch {}
+        if (!web && (!capable || choice === 'web')) {
+          location.replace('%BASE_URL%web/' + location.hash)
+          return
+        }
+        root.classList.toggle('classic', web)
+        if (!capable) root.classList.add('static')
+      })()
     </script>
+    <link rel="stylesheet" href="/src/index.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <main>
+      <div class="stage">
+        <header class="flex items-center justify-between">
+          <a class="brand" href="#arrival" aria-label="%copy.name% home"
+            ><img width="42" height="44" src="/mark.svg" alt=""
+          /></a>
+          <nav class="flex items-center">
+            <a href="%BASE_URL%web/" class="switch"
+              >%copy.classic%<svg
+                width="17"
+                height="17"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="M4 16 16 4M5 4h11v11" /></svg
+            ></a>
+            <button id="toggle" aria-expanded="false" aria-controls="menu">
+              <span>%copy.menu%</span><i></i>
+            </button>
+          </nav>
+          <div id="menu" data-lenis-prevent hidden>%links%</div>
+        </header>
+        %chapters%
+        <div class="world" role="img" aria-label="%copy.description%">
+          <img class="poster" src="/arrival.webp" fetchpriority="high" alt="" />
+          <div id="scene"></div>
+        </div>
+        <footer class="flex items-center justify-between">
+          <button id="explore">
+            <span class="arrow"
+              ><svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.35"
+                fill="none"
+              >
+                <path d="M12 3v17M5 13l7 7 7-7" /></svg></span
+            ><span>%copy.scroll%</span>
+          </button>
+          <div class="chapter flex items-center">
+            <span>01</span><i></i><b>Arrival</b>
+          </div>
+        </footer>
+      </div>
+    </main>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

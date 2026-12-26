@@ -1,0 +1,76 @@
+export const arrival = {
+  name: 'Shubh',
+  role: 'Software engineer',
+  work: 'View projects',
+  contact: 'Get in touch',
+  line: 'I build multi-tenant SaaS platforms.',
+  menu: 'Menu',
+  close: 'Close',
+  classic: 'Classic',
+  cinema: 'Cinematic',
+  scroll: 'Scroll to explore',
+  back: 'Back to start',
+  description:
+    'An engineering workstation with a lakeside wallpaper, a code editor, keyboard and database.',
+  email: 'shubhamchandiokm@email.com',
+  github: 'https://github.com/shubhchan/',
+  linkedin: 'https://www.linkedin.com/in/shubham-chandiok-4a4446399/',
+}
+export const chapters = [
+  {
+    id: 'arrival',
+    visual: arrival.description,
+    label: 'Arrival',
+    title: arrival.name,
+    text: arrival.line,
+  },
+  {
+    id: 'systems',
+    visual: 'Database and illustrative query graph',
+    label: 'What I build',
+    title: 'Shared software',
+    text: 'I build platforms that serve multiple businesses. The same product has to fit different teams, roles and daily routines.',
+    stack: 'PHP · CodeIgniter 4 · Laravel · MySQL',
+  },
+  {
+    id: 'ruthless',
+    visual: 'Illustration of an Android home screen',
+    label: 'Personal project',
+    title: 'Ruthless Launcher',
+    text: 'I built an Android launcher for people who want more control over their home screen.',
+    feature:
+      'Set custom gestures, change icon packs and protect hidden apps with a biometric lock.',
+    stack: 'Android SDK · Java · AOSP Launcher3',
+  },
+  {
+    id: 'calmly',
+    visual: 'A journal page with a breathing guide',
+    label: 'Personal project',
+    title: 'Calmly',
+    text: 'A journal should work wherever a thought arrives. I built an offline journal for mobile and the web.',
+    feature:
+      'Write, sketch or record a voice note. Revisit the week or pause for a guided breathing exercise.',
+    stack: 'React Native · Expo · TypeScript · WatermelonDB · SQLite',
+  },
+  {
+    id: 'clients',
+    visual: 'An abstract task board',
+    label: 'Client work',
+    title: 'Client work',
+    text: 'Alongside my own products, I build for clients: business web platforms, mobile apps and visual editing tools, mainly in PHP, Laravel, CodeIgniter 4 and Flutter.',
+  },
+  {
+    id: 'process',
+    visual: 'Branches merging into a release',
+    label: 'Process',
+    title: 'Spec to release',
+    text: 'I start with the workflow, define the data model and build one complete path through the product. Then I test edge cases and prepare the release.',
+  },
+  {
+    id: 'contact',
+    visual: 'The workstation and journal app',
+    label: 'Contact',
+    title: 'Let’s talk',
+    text: 'Tell me what you’re building.',
+  },
+]
