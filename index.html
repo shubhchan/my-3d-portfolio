@@ -1,23 +1,117 @@
 <!doctype html>
-<html lang="en" class="scroll-smooth">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shubham Chandok — Full Stack Developer, Mobile &amp; Web</title>
-    <meta
-      name="description"
-      content="Shubham Chandok’s portfolio of web platforms, SaaS products, Flutter apps and Android projects, including Ruthless Launcher."
-    />
-    <link rel="canonical" href="https://shubbyy.com/" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Shubh — Multi-tenant SaaS developer</title>
+    <meta name="description" content="I build multi-tenant SaaS platforms." />
+    <link rel="icon" href="/my-3d-portfolio/mark.svg" />
     <script>
-      document.documentElement.dataset.theme =
-        localStorage.getItem("theme") || "dark";
+      ;(function () {
+        const web = /\/web\/?$/.test(location.pathname)
+        const root = document.documentElement
+        const capable =
+          !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          !!window.WebGL2RenderingContext
+        let choice
+        try {
+          choice = localStorage.getItem('edition')
+        } catch {}
+        if (!web && (!capable || choice === 'web')) {
+          location.replace('/my-3d-portfolio/web/' + location.hash)
+          return
+        }
+        root.classList.toggle('classic', web)
+        if (!capable) root.classList.add('static')
+      })()
     </script>
-    <script type="module" crossorigin src="./assets/index-BmaX4cRe.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BFmrnk8R.css">
+    <script type="module" crossorigin src="/my-3d-portfolio/assets/index-BA7ExWrS.js"></script>
+    <link rel="stylesheet" crossorigin href="/my-3d-portfolio/assets/index-CHfhtdKa.css">
   </head>
   <body>
-    <div id="root"></div>
+    <main>
+      <div class="stage">
+        <header class="flex items-center justify-between">
+          <a class="brand" href="#arrival" aria-label="Shubh home"
+            ><img width="42" height="44" src="/my-3d-portfolio/mark.svg" alt=""
+          /></a>
+          <nav class="flex items-center">
+            <a href="/my-3d-portfolio/web/" class="switch"
+              >Classic<svg
+                width="17"
+                height="17"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="M4 16 16 4M5 4h11v11" /></svg
+            ></a>
+            <button id="toggle" aria-expanded="false" aria-controls="menu">
+              <span>Menu</span><i></i>
+            </button>
+          </nav>
+          <div id="menu" data-lenis-prevent hidden><a href="#arrival">01 &nbsp; Arrival</a><a href="#systems">02 &nbsp; What I build</a><a href="#ruthless">03 &nbsp; Ruthless Launcher</a><a href="#calmly">04 &nbsp; Calmly</a><a href="#clients">05 &nbsp; Client work</a><a href="#process">06 &nbsp; Process</a><a href="#contact">07 &nbsp; Contact</a></div>
+        </header>
+        <section id="arrival"><div class="slot"><div class="copy">
+<small class="role">Software engineer</small><h1>Shubh<span>.</span></h1>
+<p>I build multi-tenant SaaS platforms.</p><div class="actions"><a href="#ruthless">View projects<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4l12 12M5 16h11V5"/></svg></a><a href="#contact">Get in touch</a></div>
+
+
+</div></div></section><section id="systems"><div class="slot"><div class="copy">
+<small>02 / What I build</small><h2>Shared software<span>.</span></h2>
+<p>I build platforms that serve multiple businesses. The same product has to fit different teams, roles and daily routines.</p>
+<aside>PHP · CodeIgniter 4 · Laravel · MySQL</aside>
+
+</div></div><div class="print" aria-hidden="true"><img loading="lazy" width="860" height="860" alt="" src="/my-3d-portfolio/systems.webp"/></div></section><section id="ruthless"><div class="slot"><div class="copy">
+<small>03 / Personal project</small><h2>Ruthless Launcher<span>.</span></h2>
+<p>I built an Android launcher for people who want more control over their home screen.</p><p><strong>What it does </strong>Set custom gestures, change icon packs and protect hidden apps with a biometric lock.</p>
+<aside>Android SDK · Java · AOSP Launcher3</aside>
+
+</div></div><div class="print" aria-hidden="true"><img loading="lazy" width="860" height="860" alt="" src="/my-3d-portfolio/ruthless.webp"/></div></section><section id="calmly"><div class="slot"><div class="copy">
+<small>04 / Personal project</small><h2>Calmly<span>.</span></h2>
+<p>A journal should work wherever a thought arrives. I built an offline journal for mobile and the web.</p><p><strong>What it does </strong>Write, sketch or record a voice note. Revisit the week or pause for a guided breathing exercise.</p>
+<aside>React Native · Expo · TypeScript · WatermelonDB · SQLite</aside>
+
+</div></div><div class="print" aria-hidden="true"><img loading="lazy" width="860" height="860" alt="" src="/my-3d-portfolio/calmly.webp"/></div></section><section id="clients"><div class="slot"><div class="copy">
+<small>05 / Client work</small><h2>Client work<span>.</span></h2>
+<p>Alongside my own products, I build for clients: business web platforms, mobile apps and visual editing tools, mainly in PHP, Laravel, CodeIgniter 4 and Flutter.</p>
+
+
+</div></div><div class="print" aria-hidden="true"><img loading="lazy" width="860" height="860" alt="" src="/my-3d-portfolio/clients.webp"/></div></section><section id="process"><div class="slot"><div class="copy">
+<small>06 / Process</small><h2>Spec to release<span>.</span></h2>
+<p>I start with the workflow, define the data model and build one complete path through the product. Then I test edge cases and prepare the release.</p>
+
+
+</div></div><div class="print" aria-hidden="true"><img loading="lazy" width="860" height="860" alt="" src="/my-3d-portfolio/process.webp"/></div></section><section id="contact"><div class="slot"><div class="copy">
+<small>07 / Contact</small><h2>Let’s talk<span>.</span></h2>
+<p>Tell me what you’re building.</p>
+
+<div class="links"><a href="mailto:shubhamchandiokm@email.com">shubhamchandiokm@email.com ↗</a><a href="https://github.com/shubhchan/">GitHub ↗</a><a href="https://www.linkedin.com/in/shubham-chandiok-4a4446399/">LinkedIn ↗</a><a href="#arrival">Back to start ↑</a></div>
+</div></div><div class="print" aria-hidden="true"><img loading="lazy" width="860" height="860" alt="" src="/my-3d-portfolio/contact.webp"/></div></section>
+        <div class="world" role="img" aria-label="An engineering workstation with a lakeside wallpaper, a code editor, keyboard and database.">
+          <img class="poster" src="/my-3d-portfolio/arrival.webp" fetchpriority="high" alt="" />
+          <div id="scene"></div>
+        </div>
+        <footer class="flex items-center justify-between">
+          <button id="explore">
+            <span class="arrow"
+              ><svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.35"
+                fill="none"
+              >
+                <path d="M12 3v17M5 13l7 7 7-7" /></svg></span
+            ><span>Scroll to explore</span>
+          </button>
+          <div class="chapter flex items-center">
+            <span>01</span><i></i><b>Arrival</b>
+          </div>
+        </footer>
+      </div>
+    </main>
   </body>
 </html>
