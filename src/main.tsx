@@ -1,7 +1,11 @@
 import { arrival, chapters } from './content'
 
+import { prepareHeadings, classicReveals, chapterReveals } from './reveal'
+
 const root = document.documentElement
 const web = root.classList.contains('classic')
+prepareHeadings()
+if (web) classicReveals()
 const toggle = document.querySelector<HTMLButtonElement>('#toggle')!
 const menu = document.querySelector<HTMLElement>('#menu')!
 function openMenu(open: boolean) {
@@ -60,7 +64,7 @@ if (!web) {
   const label = document.querySelector('.chapter b')!
   const sections = Array.from(document.querySelectorAll('section'))
   let active = -1
-  let animations: Animation[] = []
+  const reveal = chapterReveals()
   function update(progress: number) {
     const position = progress * (sections.length - 1)
     root.style.setProperty('--p', String(progress))
@@ -72,30 +76,7 @@ if (!web) {
     sections.forEach((section, i) => {
       section.classList.toggle('reading', i === index)
     })
-    animations.forEach((a) => a.cancel())
-    animations = []
-    if (active !== -1)
-      sections[index]
-        .querySelectorAll<HTMLElement>('.copy > *')
-        .forEach((el, i) => {
-          animations.push(
-            el.animate(
-              [
-                {
-                  opacity: 0.22,
-                  transform: 'translateY(' + direction * 17 + 'px)',
-                },
-                { opacity: 1, transform: 'translateY(0)' },
-              ],
-              {
-                duration: 300,
-                delay: 25 * i,
-                fill: 'backwards',
-                easing: 'cubic-bezier(.2,.7,.24,1)',
-              },
-            ),
-          )
-        })
+    reveal(sections[index], sections[active], direction)
     root.classList.add('reading-mode')
     document
       .querySelector('.world')

@@ -2,10 +2,14 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { arrival as copy, chapters } from './src/content'
+import { backdrop } from './src/backdrops'
 let base = '/'
 const sections = chapters
   .map(
-    (ch, i) => `<section id="${ch.id}"><div class="slot"><div class="copy">
+    (
+      ch,
+      i,
+    ) => `<section id="${ch.id}">${backdrop(ch.id)}<div class="slot"><div class="copy">
 ${i ? `<small>0${i + 1} / ${ch.label}</small><h2>${ch.title}<span>.</span></h2>` : '<small class="role">' + copy.role + '</small><h1>' + ch.title + '<span>.</span></h1>'}
 <p>${ch.text}</p>${i ? '' : `<div class="actions"><a href="#ruthless">${copy.work}<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4l12 12M5 16h11V5"/></svg></a><a href="#contact">${copy.contact}</a></div>`}${ch.feature ? '<p><strong>What it does </strong>' + ch.feature + '</p>' : ''}
 ${ch.stack ? '<aside>' + ch.stack + '</aside>' : ''}

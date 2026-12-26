@@ -466,19 +466,6 @@ canvas {
   height: 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  h1,
-  #arrival p {
-    animation: rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  #arrival p {
-    animation-delay: 0.1s;
-  }
-  @keyframes rise {
-    from {
-      transform: translateY(10px);
-      opacity: 0.82;
-    }
-  }
   @supports (animation-timeline: view()) {
     .classic .print {
       animation: reveal linear both;
@@ -531,7 +518,7 @@ canvas {
     overflow: auto;
   }
 }
-.reading-mode section:not(.reading) .copy {
+.reading-mode section:not(.reading, .leaving) .copy {
   opacity: 0;
   pointer-events: none;
 }
@@ -540,7 +527,7 @@ canvas {
 }
 /* Keep the reading layer in the compositor. The sections remain native
    scroll targets, including while the browser scrolls on a touch thread. */
-.reading-mode .reading .slot {
+.reading-mode :is(.reading, .leaving) .slot {
   position: fixed;
   inset: 0;
   height: 100svh;
@@ -691,4 +678,174 @@ h1 span {
   #ruthless h2 {
     font-size: min(9vw, 5svh);
   }
+}
+
+/* The grid fades under the copy and the line work sits behind the devices. */
+.plot {
+  --rule: #3b5d9422;
+  --mesh:
+    linear-gradient(var(--rule) 1px, transparent 1px),
+    linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+  --pitch: clamp(36px, 3.6vw, 68px);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  color: #3e608f;
+  mask-image: radial-gradient(
+    ellipse 65% 36% at 18% 48%,
+    transparent 22%,
+    #000 82%
+  );
+}
+.plot:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--mesh);
+  background-size: var(--pitch) var(--pitch);
+  background-position: center;
+  mask-image: linear-gradient(110deg, #0005, #000 65%, #0009);
+}
+.plot svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0.43;
+}
+.plot svg * {
+  vector-effect: non-scaling-stroke;
+}
+.plot .signal {
+  stroke: #c45623;
+  stroke-width: 1.65;
+}
+.plot .guide {
+  stroke-dasharray: 3 7;
+  opacity: 0.76;
+}
+.plot .dashed {
+  stroke-dasharray: 7 6;
+}
+.plot .tile {
+  fill: #e9996027;
+  stroke: #c45623;
+}
+.plot g:has(> circle) {
+  color: #ae4519;
+}
+#systems .plot,
+#process .plot {
+  --pitch: 24px;
+  --mesh: radial-gradient(circle, #335e9761 1px, transparent 1.5px);
+}
+#ruthless .plot {
+  --pitch: 26px;
+  --mesh: linear-gradient(
+    115deg,
+    transparent 48%,
+    #4767a119 50%,
+    transparent 52%
+  );
+}
+#calmly .plot {
+  --mesh: radial-gradient(ellipse 46% 65% at 68% 47%, #ffcc945c, transparent);
+  --pitch: 100%;
+  color: #a3583b;
+}
+#clients .plot {
+  --mesh:
+    linear-gradient(30deg, transparent 49%, #4767a11c 50%, transparent 51%),
+    linear-gradient(-30deg, transparent 49%, #4767a11c 50%, transparent 51%);
+  --pitch: 64px;
+}
+#contact .plot {
+  --pitch: 38px;
+  --mesh: radial-gradient(circle, #4767a14d 1px, transparent 1.5px);
+}
+.reading .plot,
+.classic .plot,
+html:not(.reading-mode) #arrival .plot {
+  visibility: visible;
+  opacity: 1;
+}
+.classic section {
+  position: relative;
+}
+.classic .plot {
+  position: absolute;
+  opacity: 0.66;
+  mask-image: linear-gradient(90deg, transparent 25%, #000 72%, transparent);
+}
+.classic .print {
+  position: relative;
+}
+@media (max-aspect-ratio: 1/1) {
+  .plot {
+    mask-image: linear-gradient(
+      transparent 15%,
+      #0002 44%,
+      #000 59%,
+      #000 80%,
+      transparent 94%
+    );
+  }
+  .plot svg {
+    width: 190%;
+    height: 66%;
+    left: -82%;
+    bottom: 0;
+  }
+  .classic .plot {
+    mask-image: linear-gradient(transparent 35%, #000 74%, transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.classic) .plot {
+    transition:
+      opacity 0.54s ease,
+      visibility 0s 0.54s;
+  }
+  html:not(.classic) .reading .plot {
+    transition-delay: 0s;
+  }
+  .reading .plot svg {
+    animation: plot-in 1.05s cubic-bezier(0.18, 0.78, 0.18, 1);
+  }
+  .reading .signal {
+    animation: draw-line 1.15s cubic-bezier(0.23, 0.65, 0.25, 1) both;
+    stroke-dasharray: 1;
+  }
+  @keyframes draw-line {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes plot-in {
+    from {
+      transform: translateY(18px) scale(1.035);
+    }
+  }
+}
+h2 .word-mask,
+h2 .word {
+  display: inline-block;
+  color: inherit;
+}
+.word-mask {
+  overflow: clip;
+  vertical-align: bottom;
+  padding: 0.1em 0.07em;
+  margin: -0.1em -0.07em;
+}
+.word {
+  transform-origin: left bottom;
+}
+.leaving .copy {
+  pointer-events: none;
 }
